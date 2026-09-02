@@ -1,0 +1,304 @@
+import 'package:flutter/material.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_text_styles.dart';
+import '../login/login_screen.dart';
+
+/// Tela de Espera da Aprovação do Acesso (Acesso Pendente) do OnSupport.
+class PendingAccessScreen extends StatefulWidget {
+  const PendingAccessScreen({super.key});
+
+  @override
+  State<PendingAccessScreen> createState() => _PendingAccessScreenState();
+}
+
+class _PendingAccessScreenState extends State<PendingAccessScreen> {
+  bool _isChecking = false;
+
+  void _handleCheckStatus() async {
+    setState(() {
+      _isChecking = true;
+    });
+
+    // Simulação visual de verificação de status
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    if (mounted) {
+      setState(() {
+        _isChecking = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Seu acesso ainda está pendente de aprovação pelo administrador.',
+          ),
+          backgroundColor: AppColors.cardBackground,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8.0),
+            side: const BorderSide(color: AppColors.cardBorder),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxWidth: 380),
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 36.0),
+              decoration: BoxDecoration(
+                color: AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(16.0),
+                border: Border.all(
+                  color: AppColors.cardBorder,
+                  width: 1.0,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 30,
+                    offset: Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Ícone de Cadeado com Relógio dentro de container com borda tracejada
+                  CustomPaint(
+                    painter: const DashedRRectPainter(
+                      color: Color(0x4D8C90A1),
+                      strokeWidth: 1.5,
+                      dashLength: 5,
+                      dashSpace: 4,
+                      radius: 14,
+                    ),
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1B1E23),
+                        borderRadius: BorderRadius.circular(14.0),
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.lock_clock_rounded,
+                          size: 34,
+                          color: AppColors.brandTitle,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+
+                  // Título: Acesso Pendente
+                  Text(
+                    'Acesso Pendente',
+                    style: AppTextStyles.screenTitle.copyWith(
+                      fontSize: 22,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Mensagem explicativa
+                  Text(
+                    'Aguarde a atribuição de acesso pelo administrador do sistema para visualizar o dashboard.',
+                    style: AppTextStyles.screenSubtitle.copyWith(
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Botão: Verificar Status
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: _isChecking ? null : _handleCheckStatus,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        height: 44,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryButton,
+                          borderRadius: BorderRadius.circular(6.0),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primaryButton.withValues(alpha: 0.25),
+                              blurRadius: 12,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (_isChecking) ...[
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ] else ...[
+                              const Icon(
+                                Icons.refresh_rounded,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              'Verificar Status',
+                              style: AppTextStyles.buttonPrimary.copyWith(
+                                letterSpacing: 0.2,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Botão de texto: Voltar para Login
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.exit_to_app_rounded,
+                              size: 18,
+                              color: AppColors.textWhite,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Voltar para Login',
+                              style: AppTextStyles.buttonSecondary.copyWith(
+                                letterSpacing: 0.2,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Rodapé: Indicador de SISTEMA BLOQUEADO
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0xFFFF5722), // Ponto laranja/vermelho
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'SISTEMA BLOQUEADO',
+                        style: AppTextStyles.fieldLabel.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4,
+                          color: const Color(0xFF8C90A1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Painter customizado para desenhar borda tracejada em volta do container de ícone
+class DashedRRectPainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+  final double dashLength;
+  final double dashSpace;
+  final double radius;
+
+  const DashedRRectPainter({
+    required this.color,
+    this.strokeWidth = 1.0,
+    this.dashLength = 4.0,
+    this.dashSpace = 4.0,
+    this.radius = 12.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Radius.circular(radius),
+    );
+
+    final path = Path()..addRRect(rrect);
+    final metrics = path.computeMetrics();
+
+    for (final metric in metrics) {
+      double distance = 0.0;
+      while (distance < metric.length) {
+        final double length = (distance + dashLength < metric.length)
+            ? dashLength
+            : metric.length - distance;
+        final extractPath = metric.extractPath(distance, distance + length);
+        canvas.drawPath(extractPath, paint);
+        distance += dashLength + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant DashedRRectPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.dashLength != dashLength ||
+        oldDelegate.dashSpace != dashSpace ||
+        oldDelegate.radius != radius;
+  }
+}
