@@ -5,6 +5,7 @@ import '../../widgets/app_text_field.dart';
 import '../../widgets/app_button.dart';
 import '../register/register_user_screen.dart';
 import '../register/register_company_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 
 /// Tela de Login do OnSupport idêntica ao design visual de referência.
 class LoginScreen extends StatefulWidget {
@@ -183,7 +184,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   AppPrimaryButton(
                     label: 'ENTRAR',
                     icon: Icons.login_rounded,
-                    onPressed: () {},
+                    onPressed: () {
+                      final email = _emailController.text.trim();
+                      final isAdmin = email.toLowerCase().contains('admin');
+                      final namePart = email.isNotEmpty ? email.split('@').first : 'Carlos';
+                      final formattedName = namePart.isNotEmpty
+                          ? namePart[0].toUpperCase() + namePart.substring(1)
+                          : 'Carlos';
+
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => DashboardScreen(
+                            userRole: isAdmin ? UserRole.admin : UserRole.requester,
+                            userName: formattedName,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
 

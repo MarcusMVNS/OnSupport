@@ -30,6 +30,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       backgroundColor: AppColors.background,
       appBar: _buildTopAppBar(),
       bottomNavigationBar: AppBottomNavBar(
+        showCompanyTab: true,
         currentIndex: _currentNavIndex,
         onTap: (index) {
           setState(() {

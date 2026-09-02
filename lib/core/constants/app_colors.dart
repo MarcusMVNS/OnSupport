@@ -7,6 +7,7 @@ class AppColors {
   static const Color surface = Color(0xFF111316);
   static const Color surfaceContainerLow = Color(0xFF16181C);
   static const Color surfaceContainer = Color(0xFF1E2023);
+  static const Color surfaceContainerHigh = Color(0xFF282A2D);
   static const Color cardBackground = Color(0xFF131518);
   static const Color cardBorder = Color(0xFF23262B);
 

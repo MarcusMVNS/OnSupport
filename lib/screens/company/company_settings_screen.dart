@@ -58,6 +58,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       backgroundColor: AppColors.background,
       appBar: const AppTopBar(),
       bottomNavigationBar: AppBottomNavBar(
+        showCompanyTab: true,
         currentIndex: _currentNavIndex,
         onTap: (index) {
           setState(() {

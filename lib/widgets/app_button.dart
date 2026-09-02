@@ -30,46 +30,54 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: widget.height,
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          decoration: BoxDecoration(
-            color: _isHovered
-                ? AppColors.primaryButtonHover
-                : AppColors.primaryButton,
-            borderRadius: BorderRadius.circular(6.0),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryButton.withValues(alpha: _isHovered ? 0.4 : 0.25),
-                blurRadius: _isHovered ? 16 : 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  widget.label,
-                  style: AppTextStyles.buttonPrimary,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (widget.icon != null) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  widget.icon,
-                  size: 18,
-                  color: Colors.white,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(6.0),
+        child: InkWell(
+          onTap: widget.onPressed,
+          borderRadius: BorderRadius.circular(6.0),
+          splashColor: Colors.white.withValues(alpha: 0.2),
+          highlightColor: Colors.white.withValues(alpha: 0.1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: widget.height,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12.0),
+            decoration: BoxDecoration(
+              color: _isHovered
+                  ? AppColors.primaryButtonHover
+                  : AppColors.primaryButton,
+              borderRadius: BorderRadius.circular(6.0),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryButton
+                      .withValues(alpha: _isHovered ? 0.4 : 0.25),
+                  blurRadius: _isHovered ? 16 : 10,
+                  offset: const Offset(0, 2),
                 ),
               ],
-            ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    style: AppTextStyles.buttonPrimary,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (widget.icon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    widget.icon,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -105,41 +113,50 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: widget.height,
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          decoration: BoxDecoration(
-            color: AppColors.secondaryButtonBg,
-            borderRadius: BorderRadius.circular(6.0),
-            border: Border.all(
-              color: _isHovered ? AppColors.textWhite : AppColors.secondaryButtonBorder,
-              width: 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  widget.label,
-                  style: AppTextStyles.buttonSecondary,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(6.0),
+        child: InkWell(
+          onTap: widget.onPressed,
+          borderRadius: BorderRadius.circular(6.0),
+          splashColor: Colors.white.withValues(alpha: 0.1),
+          highlightColor: Colors.white.withValues(alpha: 0.05),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: widget.height,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12.0),
+            decoration: BoxDecoration(
+              color: AppColors.secondaryButtonBg,
+              borderRadius: BorderRadius.circular(6.0),
+              border: Border.all(
+                color: _isHovered
+                    ? AppColors.textWhite
+                    : AppColors.secondaryButtonBorder,
+                width: 1.0,
               ),
-              if (widget.icon != null) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  widget.icon,
-                  size: 18,
-                  color: Colors.white,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    style: AppTextStyles.buttonSecondary,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                if (widget.icon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    widget.icon,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -175,41 +192,50 @@ class _AppAdminRegisterButtonState extends State<AppAdminRegisterButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: widget.height,
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          decoration: BoxDecoration(
-            color: AppColors.secondaryButtonBg,
-            borderRadius: BorderRadius.circular(6.0),
-            border: Border.all(
-              color: _isHovered ? AppColors.adminButtonText : AppColors.secondaryButtonBorder,
-              width: 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.icon != null) ...[
-                Icon(
-                  widget.icon,
-                  size: 18,
-                  color: AppColors.adminButtonText,
-                ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  widget.label,
-                  style: AppTextStyles.adminButton,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(6.0),
+        child: InkWell(
+          onTap: widget.onPressed,
+          borderRadius: BorderRadius.circular(6.0),
+          splashColor: AppColors.adminButtonText.withValues(alpha: 0.1),
+          highlightColor: AppColors.adminButtonText.withValues(alpha: 0.05),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: widget.height,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12.0),
+            decoration: BoxDecoration(
+              color: AppColors.secondaryButtonBg,
+              borderRadius: BorderRadius.circular(6.0),
+              border: Border.all(
+                color: _isHovered
+                    ? AppColors.adminButtonText
+                    : AppColors.secondaryButtonBorder,
+                width: 1.0,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(
+                    widget.icon,
+                    size: 18,
+                    color: AppColors.adminButtonText,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    style: AppTextStyles.adminButton,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

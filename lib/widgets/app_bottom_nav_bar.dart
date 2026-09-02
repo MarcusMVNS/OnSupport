@@ -5,25 +5,44 @@ import '../core/constants/app_colors.dart';
 class AppBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int>? onTap;
+  final bool showCompanyTab;
 
   const AppBottomNavBar({
     super.key,
-    this.currentIndex = 4, // 4 = Empresa
+    this.currentIndex = 0,
     this.onTap,
+    this.showCompanyTab = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      _NavItem(icon: Icons.dashboard_outlined, label: 'Dashboard'),
-      _NavItem(icon: Icons.confirmation_number_outlined, label: 'Tickets'),
-      _NavItem(icon: Icons.assignment_outlined, label: 'Tasks'),
-      _NavItem(icon: Icons.account_circle_outlined, label: 'Perfil'),
       _NavItem(
-        icon: Icons.business,
-        label: 'Empresa',
-        filledIcon: Icons.business_rounded,
+        icon: Icons.grid_view_outlined,
+        filledIcon: Icons.grid_view_rounded,
+        label: 'Dashboard',
       ),
+      _NavItem(
+        icon: Icons.confirmation_number_outlined,
+        filledIcon: Icons.confirmation_number_rounded,
+        label: 'Tickets',
+      ),
+      _NavItem(
+        icon: Icons.group_work_outlined,
+        filledIcon: Icons.group_work_rounded,
+        label: 'Fila',
+      ),
+      _NavItem(
+        icon: Icons.person_outline,
+        filledIcon: Icons.person_rounded,
+        label: 'Perfil',
+      ),
+      if (showCompanyTab)
+        _NavItem(
+          icon: Icons.business_outlined,
+          filledIcon: Icons.business_rounded,
+          label: 'Empresa',
+        ),
     ];
 
     return Container(
