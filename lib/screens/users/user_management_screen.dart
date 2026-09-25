@@ -30,6 +30,12 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   ];
 
   List<Map<String, dynamic>> _members = [];
+  List<Map<String, dynamic>> _supportAreaCatalog = SupportAreas.values
+      .map((code) => <String, dynamic>{
+        'codigo': code,
+        'nome': SupportAreas.label(code),
+      })
+      .toList(growable: false);
   String _selectedFilter = 'Todos';
   String? _loadError;
   bool _loading = BackendConfig.isConfigured;
@@ -57,9 +63,17 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       _loadError = null;
     });
     try {
-      final members = await OnSupportRepository(Supabase.instance.client)
-          .listMembers();
-      if (mounted) setState(() => _members = members);
+      final repository = OnSupportRepository(Supabase.instance.client);
+      final results = await Future.wait([
+        repository.listMembers(),
+        repository.listSupportAreas(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _members = results[0];
+          _supportAreaCatalog = results[1];
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _loadError = 'Não foi possível carregar os usuários.');
@@ -93,14 +107,14 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     Map<String, dynamic> member, {
     required String status,
     required String role,
-    String? supportArea,
+    List<String> supportAreas = const [],
   }) async {
     await runBackendAction((repository) async {
       await repository.reviewMember(
         memberId: member['id'] as String,
         status: status,
         role: role,
-        supportArea: supportArea,
+        supportAreas: supportAreas,
       );
       await _loadMembers();
       if (mounted) showBackendSuccess('Acesso do usuário atualizado.');
@@ -143,12 +157,13 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       ),
     );
     if (selectedRole == null || !mounted) return;
-    String? selectedArea;
+    List<String> selectedAreas = const [];
     if (selectedRole == 'tecnico') {
-      selectedArea = await _selectSupportArea(
-        currentArea: member['area_atuacao'] as String?,
+      final result = await _selectSupportAreas(
+        currentAreas: _memberAreas(member),
       );
-      if (selectedArea == null || !mounted) return;
+      if (result == null || !mounted) return;
+      selectedAreas = result;
     }
     await _review(
       member,
@@ -156,73 +171,141 @@ class _UserManagementScreenState extends State<UserManagementScreen>
           ? 'ativo'
           : member['estado'] as String,
       role: selectedRole,
-      supportArea: selectedArea,
+      supportAreas: selectedAreas,
     );
   }
 
-  Future<String?> _selectSupportArea({String? currentArea}) {
-    return showModalBottomSheet<String>(
+  Future<List<String>?> _selectSupportAreas({
+    required List<String> currentAreas,
+  }) {
+    final selected = currentAreas.toSet();
+    return showModalBottomSheet<List<String>>(
       context: context,
       backgroundColor: AppColors.cardBackground,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 560),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: Text(
-                  'Área de atuação do técnico',
-                  style: AppTextStyles.screenTitle,
-                ),
-              ),
-              ...SupportAreas.values.map(
-                (area) => ListTile(
-                  leading: Icon(
-                    area == currentArea
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    color: AppColors.brandTitle,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => SafeArea(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 620),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+              child: Column(
+                children: [
+                  Text(
+                    'Áreas de atuação do técnico',
+                    style: AppTextStyles.screenTitle,
                   ),
-                  title: Text(
-                    SupportAreas.label(area),
-                    style: AppTextStyles.inputText,
+                  const SizedBox(height: 5),
+                  Text(
+                    'Selecione todas as filas que este técnico poderá atender.',
+                    style: AppTextStyles.screenSubtitle,
+                    textAlign: TextAlign.center,
                   ),
-                  onTap: () => Navigator.pop(context, area),
-                ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView(
+                      children: _supportAreaCatalog.map((area) {
+                        final code = area['codigo'] as String;
+                        final checked = selected.contains(code);
+                        return CheckboxListTile(
+                          value: checked,
+                          activeColor: AppColors.primaryButton,
+                          checkColor: Colors.white,
+                          title: Text(
+                            area['nome'] as String? ?? code,
+                            style: AppTextStyles.inputText,
+                          ),
+                          onChanged: (value) => setModalState(() {
+                            if (value == true) {
+                              selected.add(code);
+                            } else {
+                              selected.remove(code);
+                            }
+                          }),
+                        );
+                      }).toList(growable: false),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('CANCELAR'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: selected.isEmpty
+                              ? null
+                              : () => Navigator.pop(
+                                  context,
+                                  _supportAreaCatalog
+                                      .map((area) => area['codigo'])
+                                      .whereType<String>()
+                                      .where(selected.contains)
+                                      .toList(growable: false),
+                                ),
+                          child: const Text('SALVAR ÁREAS'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Future<void> _chooseArea(Map<String, dynamic> member) async {
-    final area = await _selectSupportArea(
-      currentArea: member['area_atuacao'] as String?,
+  List<String> _memberAreas(Map<String, dynamic> member) {
+    final relations = member['tecnicos_areas'] as List<dynamic>? ?? const [];
+    return relations
+        .whereType<Map>()
+        .map((relation) => relation['area_codigo'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  String _supportAreaLabel(String code) {
+    for (final area in _supportAreaCatalog) {
+      if (area['codigo'] == code) return area['nome'] as String? ?? code;
+    }
+    return SupportAreas.label(code);
+  }
+
+  Future<void> _chooseAreas(Map<String, dynamic> member) async {
+    final areas = await _selectSupportAreas(
+      currentAreas: _memberAreas(member),
     );
-    if (area == null || !mounted) return;
+    if (areas == null || !mounted) return;
     await _review(
       member,
       status: member['estado'] == 'pendente'
           ? 'ativo'
           : member['estado'] as String,
       role: 'tecnico',
-      supportArea: area,
+      supportAreas: areas,
     );
   }
 
   Future<void> _approve(Map<String, dynamic> member) async {
     final role = member['papel'] as String;
-    final area = member['area_atuacao'] as String?;
-    if (role == 'tecnico' && area == null) {
-      await _chooseArea(member);
+    final areas = _memberAreas(member);
+    if (role == 'tecnico' && areas.isEmpty) {
+      await _chooseAreas(member);
       return;
     }
-    await _review(member, status: 'ativo', role: role, supportArea: area);
+    await _review(
+      member,
+      status: 'ativo',
+      role: role,
+      supportAreas: areas,
+    );
   }
 
   Widget _roleOption(
@@ -426,7 +509,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     final blocked = status == 'bloqueado' || status == 'rejeitado';
     final name = member['nome_completo'] as String? ?? 'Usuário';
     final email = member['email'] as String? ?? 'E-mail indisponível';
-    final supportArea = member['area_atuacao'] as String?;
+    final supportAreas = _memberAreas(member);
     final initials = name
         .split(' ')
         .where((part) => part.isNotEmpty)
@@ -476,13 +559,17 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                       if (value == 'papel') {
                         _chooseRole(member);
                       } else if (value == 'area') {
-                        _chooseArea(member);
+                        _chooseAreas(member);
+                      } else if (value == 'ativo' &&
+                          role == 'tecnico' &&
+                          supportAreas.isEmpty) {
+                        _chooseAreas(member);
                       } else {
                         _review(
                           member,
                           status: value,
                           role: role,
-                          supportArea: supportArea,
+                          supportAreas: supportAreas,
                         );
                       }
                     },
@@ -494,7 +581,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                       if (role == 'tecnico')
                         const PopupMenuItem(
                           value: 'area',
-                          child: Text('Alterar área de atuação'),
+                          child: Text('Alterar áreas de atuação'),
                         ),
                       PopupMenuItem(
                         value: blocked ? 'ativo' : 'bloqueado',
@@ -514,9 +601,11 @@ class _UserManagementScreenState extends State<UserManagementScreen>
               children: [
                 _badge(_roleLabel(role), AppColors.brandTitle),
                 if (role == 'tecnico')
-                  _badge(
-                    SupportAreas.label(supportArea),
-                    const Color(0xFF74D7FF),
+                  ...supportAreas.map(
+                    (area) => _badge(
+                      _supportAreaLabel(area),
+                      const Color(0xFF74D7FF),
+                    ),
                   ),
                 _badge(
                   _statusLabel(status),
@@ -536,7 +625,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                             member,
                             status: 'rejeitado',
                             role: role,
-                            supportArea: supportArea,
+                            supportAreas: supportAreas,
                           ),
                     child: const Text('RECUSAR'),
                   ),

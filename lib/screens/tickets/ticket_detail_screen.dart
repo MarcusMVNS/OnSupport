@@ -15,59 +15,21 @@ import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
 import 'tickets_screen.dart';
 
-/// Item de evento na Linha do Tempo (Timeline) do Chamado
-class TimelineEvent {
-  final String author;
-  final String time;
-  final String content;
-  final IconData icon;
-  final Color iconColor;
-  final Color? containerBg;
-  final Color? containerBorder;
-  final bool isItalic;
-  final bool isTechnician;
-
-  TimelineEvent({
-    required this.author,
-    required this.time,
-    required this.content,
-    required this.icon,
-    this.iconColor = AppColors.brandTitle,
-    this.containerBg,
-    this.containerBorder,
-    this.isItalic = false,
-    this.isTechnician = false,
-  });
-}
-
-/// Tela de Detalhes e Registro do Chamado (TicketDetailScreen)
 class TicketDetailScreen extends StatefulWidget {
-  final String ticketId;
-  final String ticketTitle;
-  final String ticketDescription;
-  final String ticketCategory;
-  final String userName;
-  final String department;
-  final String slaTime;
-  final bool isCritical;
-  final bool isAdmin;
-  final bool canAccessQueue;
-  final bool openedFromQueue;
-
   const TicketDetailScreen({
     super.key,
-    this.ticketId = '#TK-8892',
-    this.ticketTitle = 'Meu computador não liga',
-    this.ticketDescription = 'O computador parou de funcionar subitamente. Já verifiquei os cabos de energia e tentei trocar de tomada, mas não liga.',
-    this.ticketCategory = 'hardware',
-    this.userName = 'Carlos Mendes',
-    this.department = 'Engenharia',
-    this.slaTime = '05m',
-    this.isCritical = true,
+    required this.ticketId,
     this.isAdmin = false,
     this.canAccessQueue = false,
     this.openedFromQueue = false,
+    this.openedFromSimilar = false,
   });
+
+  final String ticketId;
+  final bool isAdmin;
+  final bool canAccessQueue;
+  final bool openedFromQueue;
+  final bool openedFromSimilar;
 
   @override
   State<TicketDetailScreen> createState() => _TicketDetailScreenState();
@@ -75,106 +37,242 @@ class TicketDetailScreen extends StatefulWidget {
 
 class _TicketDetailScreenState extends State<TicketDetailScreen>
     with BackendAction<TicketDetailScreen> {
+  final TextEditingController _messageController = TextEditingController();
+  final ScrollController _conversationController = ScrollController();
+  static const int _similarPageSize = 3;
+  Map<String, dynamic>? _details;
+  List<Map<String, dynamic>> _similarTickets = [];
+  bool _loading = BackendConfig.isConfigured;
+  bool _loadingSimilar = false;
+  bool _hasMoreSimilar = false;
+  String? _loadError;
+  String? _similarLoadError;
+
   int get _currentNavIndex => widget.openedFromQueue ? 2 : 1;
 
-  late List<TimelineEvent> _timelineEvents;
-  List<String> _assignedTechnicians = [];
-  bool _loadingAssignments = false;
+  OnSupportRepository get _repository =>
+      OnSupportRepository(Supabase.instance.client);
+
+  Map<String, dynamic> get _ticket =>
+      Map<String, dynamic>.from(_details?['chamado'] as Map? ?? const {});
+
+  Map<String, dynamic> get _requester =>
+      Map<String, dynamic>.from(_details?['requerente'] as Map? ?? const {});
+
+  List<Map<String, dynamic>> get _messages => _mapList('mensagens');
+  List<Map<String, dynamic>> get _technicians => _mapList('tecnicos');
+  List<Map<String, dynamic>> get _solutions => _mapList('solucoes');
+  List<String> get _aiSolutions =>
+      (_details?['solucoes_ia'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false);
+
+  bool get _isRequester => _details?['eh_requerente'] == true;
+  bool get _canTreat => _details?['pode_tratar'] == true;
+  bool get _isResolved => _ticket['estado'] == 'resolvido';
+  bool get _resolvedByAi =>
+      _isResolved && _ticket['resolvido_por'] == 'ia';
+  bool get _awaitingApproval => _ticket['estado'] == 'aguardando_aprovacao';
+
+  Map<String, dynamic>? get _pendingSolution {
+    for (final solution in _solutions) {
+      if (solution['estado'] == 'aguardando') return solution;
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _mapList(String key) {
+    final values = _details?[key] as List<dynamic>? ?? const [];
+    return values
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList(growable: false);
+  }
 
   @override
   void initState() {
     super.initState();
-    _timelineEvents = [
-      TimelineEvent(
-        author: widget.userName,
-        time: '08:02 AM',
-        content: widget.ticketTitle,
-        icon: Icons.person_rounded,
-        iconColor: AppColors.textGray,
-        containerBg: AppColors.surfaceContainerHigh.withValues(alpha: 0.5),
-        containerBorder: Colors.white.withValues(alpha: 0.05),
-      ),
-      TimelineEvent(
-        author: 'IA OnSupport',
-        time: '08:03 AM',
-        content: 'Sugeri verificar cabos e descarregar estática. O usuário informou que não funcionou.',
-        icon: Icons.smart_toy_rounded,
-        iconColor: AppColors.brandTitle,
-        containerBg: AppColors.primaryButton.withValues(alpha: 0.12),
-        containerBorder: AppColors.brandTitle.withValues(alpha: 0.25),
-      ),
-      TimelineEvent(
-        author: 'Sistema Automático',
-        time: '08:04 AM',
-        content: 'Chamado escalado para suporte técnico após tentativa de solução via IA.',
-        icon: Icons.settings_rounded,
-        iconColor: AppColors.textGray,
-        isItalic: true,
-      ),
-      TimelineEvent(
-        author: 'Técnico Responsável',
-        time: 'Agora',
-        content: 'Aguardando sua ação...',
-        icon: Icons.support_agent_rounded,
-        iconColor: AppColors.brandTitle,
-        isItalic: true,
-        isTechnician: true,
-      ),
-    ];
     if (BackendConfig.isConfigured) {
-      _loadAssignedTechnicians();
+      _loadTicket();
+    } else {
+      _loadError = 'Configure o Supabase para carregar o chamado.';
     }
   }
 
-  Future<void> _loadAssignedTechnicians() async {
-    setState(() => _loadingAssignments = true);
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _conversationController.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _loadTicket({
+    bool showLoader = true,
+    bool resetSimilar = false,
+  }) async {
+    if (showLoader) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+
     try {
-      final rows = await OnSupportRepository(Supabase.instance.client)
-          .listAssignedTechnicians(widget.ticketId);
+      final details = await _repository.ticketDetails(widget.ticketId);
+      final shouldLoadSimilar = details['pode_tratar'] == true &&
+          (resetSimilar || _details == null);
+      List<Map<String, dynamic>>? similar;
+      bool? hasMoreSimilar;
+      String? similarLoadError;
+      if (shouldLoadSimilar) {
+        try {
+          final rows = await _repository.similarTickets(
+            widget.ticketId,
+            limit: _similarPageSize + 1,
+          );
+          similar = rows.take(_similarPageSize).toList(growable: false);
+          hasMoreSimilar = rows.length > _similarPageSize;
+        } catch (_) {
+          similar = [];
+          hasMoreSimilar = false;
+          similarLoadError = 'Não foi possível buscar chamados semelhantes.';
+        }
+      }
+      if (!mounted) return false;
+      setState(() {
+        _details = details;
+        if (details['pode_tratar'] != true) {
+          _similarTickets = [];
+          _hasMoreSimilar = false;
+          _similarLoadError = null;
+        } else if (shouldLoadSimilar) {
+          _similarTickets = similar!;
+          _hasMoreSimilar = hasMoreSimilar!;
+          _similarLoadError = similarLoadError;
+        }
+        _loadError = null;
+      });
+      _scrollConversationToEnd();
+      return true;
+    } catch (_) {
+      if (mounted && _details == null) {
+        setState(() => _loadError = 'Não foi possível carregar o chamado.');
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reloadSimilarTickets() async {
+    if (_loadingSimilar) return;
+    setState(() {
+      _loadingSimilar = true;
+      _similarLoadError = null;
+    });
+    try {
+      final rows = await _repository.similarTickets(
+        widget.ticketId,
+        limit: _similarPageSize + 1,
+      );
       if (!mounted) return;
       setState(() {
-        _assignedTechnicians = rows
-            .map((row) => row['nome_completo'] as String)
-            .toList(growable: false);
+        _similarTickets = rows.take(_similarPageSize).toList(growable: false);
+        _hasMoreSimilar = rows.length > _similarPageSize;
       });
     } catch (_) {
-      // O restante do chamado continua disponível se os responsáveis falharem.
+      if (mounted) {
+        setState(
+          () => _similarLoadError =
+              'Não foi possível buscar chamados semelhantes.',
+        );
+      }
     } finally {
-      if (mounted) setState(() => _loadingAssignments = false);
+      if (mounted) setState(() => _loadingSimilar = false);
     }
+  }
+
+  Future<void> _loadMoreSimilarTickets() async {
+    if (_loadingSimilar || !_hasMoreSimilar) return;
+    setState(() {
+      _loadingSimilar = true;
+      _similarLoadError = null;
+    });
+    try {
+      final rows = await _repository.similarTickets(
+        widget.ticketId,
+        limit: _similarPageSize + 1,
+        offset: _similarTickets.length,
+      );
+      if (!mounted) return;
+      setState(() {
+        _similarTickets = [
+          ..._similarTickets,
+          ...rows.take(_similarPageSize),
+        ];
+        _hasMoreSimilar = rows.length > _similarPageSize;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _similarLoadError =
+              'Não foi possível carregar mais chamados semelhantes.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingSimilar = false);
+    }
+  }
+
+  Future<void> _openSimilarTicket(Map<String, dynamic> ticket) async {
+    final ticketId = ticket['id'];
+    if (ticketId is! String) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TicketDetailScreen(
+          ticketId: ticketId,
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
+          openedFromQueue: widget.openedFromQueue,
+          openedFromSimilar: true,
+        ),
+      ),
+    );
+    if (mounted) await _loadTicket(showLoader: false);
+  }
+
+  void _scrollConversationToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_conversationController.hasClients) return;
+      _conversationController.animateTo(
+        _conversationController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   void _handleNavTap(int index) {
-    if (index == _currentNavIndex) return;
-
     if (index == 0) {
       Navigator.popUntil(context, (route) => route.isFirst);
-    } else if (index == 1) {
-      Navigator.pushReplacement(
+    } else if (index == 1 || (index == 2 && widget.canAccessQueue)) {
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (_) => TicketsScreen(
             isAdmin: widget.isAdmin,
             canAccessQueue: widget.canAccessQueue,
+            queueMode: index == 2,
           ),
         ),
-      );
-    } else if (index == 2 && widget.canAccessQueue) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: true,
-            queueMode: true,
-          ),
-        ),
+        (route) => route.isFirst,
       );
     } else if (index == 3) {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ProfileScreen(
+          builder: (_) => ProfileScreen(
             isAdmin: widget.isAdmin,
             canAccessQueue: widget.canAccessQueue,
           ),
@@ -188,146 +286,171 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     }
   }
 
-  Future<void> _showResponseDialog() async {
-    final responseController = TextEditingController();
-
-    await showDialog<void>(
+  Future<String?> _requestText({
+    required String title,
+    required String label,
+    required String hint,
+    required String actionLabel,
+    int minLength = 3,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => Dialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.0),
-          side: const BorderSide(color: AppColors.cardBorder),
-        ),
-        child: Container(
-          width: 480,
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.reply_rounded,
-                        color: AppColors.brandTitle,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Responder Chamado',
-                        style: GoogleFonts.sora(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textWhite,
-                        ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: AppColors.textGray,
-                      size: 20,
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: responseController,
-                maxLines: 4,
-                style: AppTextStyles.inputText,
-                decoration: InputDecoration(
-                  hintText:
-                      'Digite a resposta ou atualização para este chamado...',
-                  hintStyle: AppTextStyles.inputPlaceholder,
-                  filled: true,
-                  fillColor: AppColors.inputBackground,
-                  contentPadding: const EdgeInsets.all(14.0),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.0),
-                    borderSide: const BorderSide(color: AppColors.inputBorder),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.0),
-                    borderSide: const BorderSide(
-                      color: AppColors.inputBorderFocused,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: isSubmitting
-                    ? null
-                    : () async {
-                        final text = responseController.text.trim();
-                        if (text.isEmpty) return;
-
-                        await runBackendAction((repository) async {
-                          await repository.sendMessage(widget.ticketId, text);
-                          if (!mounted) return;
-                          setState(() {
-                            _timelineEvents.insert(
-                              _timelineEvents.length - 1,
-                              TimelineEvent(
-                                author: 'Você (Suporte)',
-                                time: 'Agora',
-                                content: text,
-                                icon: Icons.support_agent_rounded,
-                                iconColor: AppColors.brandTitle,
-                                containerBg: AppColors.primaryButton.withValues(
-                                  alpha: 0.15,
-                                ),
-                                containerBorder: AppColors.brandTitle
-                                    .withValues(alpha: 0.3),
-                              ),
-                            );
-                          });
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          await _loadAssignedTechnicians();
-                          if (mounted) {
-                            AppNotification.success(
-                              context,
-                              'Resposta registrada no chamado.',
-                            );
-                          }
-                        });
-                      },
-                icon: const Icon(Icons.send_rounded, size: 16),
-                label: Text(
-                  'Enviar Resposta',
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryButton,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14.0),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8.0),
-                  ),
-                ),
-              ),
-            ],
+        title: Text(title),
+        content: SizedBox(
+          width: 520,
+          child: TextField(
+            controller: controller,
+            maxLength: 4000,
+            minLines: 4,
+            maxLines: 8,
+            autofocus: true,
+            style: AppTextStyles.inputText,
+            decoration: InputDecoration(labelText: label, hintText: hint),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.length < minLength) {
+                AppNotification.error(
+                  dialogContext,
+                  'Escreva pelo menos $minLength caracteres.',
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, text);
+            },
+            child: Text(actionLabel),
+          ),
+        ],
       ),
     );
-    responseController.dispose();
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _sendMessage() async {
+    final message = _messageController.text.trim();
+    if (message.length < 3) {
+      AppNotification.error(
+        context,
+        'Escreva uma mensagem com pelo menos 3 caracteres.',
+      );
+      return;
+    }
+
+    await runBackendAction((repository) async {
+      await repository.sendMessage(widget.ticketId, message);
+      _messageController.clear();
+      if (mounted) FocusScope.of(context).unfocus();
+      final refreshed = await _loadTicket(showLoader: false);
+      if (mounted) {
+        showBackendSuccess(
+          refreshed
+              ? 'Interação registrada no chamado.'
+              : 'Interação registrada. Atualize a tela para ver a atribuição.',
+        );
+      }
+    });
+  }
+
+  Future<void> _proposeSolution() async {
+    final solution = await _requestText(
+      title: 'Propor solução',
+      label: 'Solução aplicada',
+      hint: 'Descreva o que foi feito, o resultado obtido e qualquer orientação necessária.',
+      actionLabel: 'ENVIAR PARA APROVAÇÃO',
+    );
+    if (solution == null || !mounted) return;
+
+    await runBackendAction((repository) async {
+      await repository.proposeTicketSolution(widget.ticketId, solution);
+      final refreshed = await _loadTicket(showLoader: false);
+      if (mounted) {
+        showBackendSuccess(
+          refreshed
+              ? 'Solução enviada para aprovação do requerente.'
+              : 'Solução enviada. Atualize a tela para acompanhar a aprovação.',
+        );
+      }
+    });
+  }
+
+  Future<void> _acceptSolution() async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        title: const Text('Confirmar solução'),
+        content: const Text(
+          'Ao confirmar, o chamado será encerrado como resolvido.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ACEITAR E ENCERRAR'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+
+    await runBackendAction((repository) async {
+      await repository.reviewTicketSolution(
+        ticketId: widget.ticketId,
+        accepted: true,
+      );
+      final refreshed = await _loadTicket(showLoader: false);
+      if (mounted) {
+        showBackendSuccess(
+          refreshed
+              ? 'Solução aceita. Chamado encerrado.'
+              : 'Solução aceita. Atualize a tela para ver o encerramento.',
+        );
+      }
+    });
+  }
+
+  Future<void> _rejectSolution() async {
+    final reason = await _requestText(
+      title: 'Recusar solução',
+      label: 'Justificativa obrigatória',
+      hint: 'Explique o que ainda não foi resolvido ou o que voltou a falhar.',
+      actionLabel: 'RECUSAR E REABRIR',
+    );
+    if (reason == null || !mounted) return;
+
+    await runBackendAction((repository) async {
+      await repository.reviewTicketSolution(
+        ticketId: widget.ticketId,
+        accepted: false,
+        reason: reason,
+      );
+      final refreshed = await _loadTicket(showLoader: false);
+      if (mounted) {
+        showBackendSuccess(
+          refreshed
+              ? 'Solução recusada. Chamado voltou para andamento.'
+              : 'Solução recusada. Atualize a tela para ver a reabertura.',
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width > 992;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _buildTopAppBar(),
@@ -337,100 +460,136 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         showQueueTab: widget.canAccessQueue,
         onTap: _handleNavTap,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop
-                ? AppSpacing.marginDesktop
-                : AppSpacing.marginMobile,
-            vertical: 20.0,
+      body: SafeArea(child: _buildBody()),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loadError != null || _details == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                color: AppColors.error,
+                size: 34,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _loadError ?? 'Chamado indisponível.',
+                style: AppTextStyles.screenSubtitle,
+                textAlign: TextAlign.center,
+              ),
+              if (BackendConfig.isConfigured) ...[
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => _loadTicket(),
+                  child: const Text('TENTAR NOVAMENTE'),
+                ),
+              ],
+            ],
           ),
-          child: Center(
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        final refreshed = await _loadTicket(
+          showLoader: false,
+          resetSimilar: true,
+        );
+        if (!refreshed && mounted) {
+          AppNotification.error(context, 'Não foi possível atualizar o chamado.');
+        }
+      },
+      child: ListView(
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width > 900
+              ? AppSpacing.marginDesktop
+              : AppSpacing.marginMobile,
+          vertical: 20,
+        ),
+        children: [
+          Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
+              constraints: const BoxConstraints(maxWidth: 1180),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Botão Voltar para Lista
                   _buildBackButton(),
                   const SizedBox(height: 16),
-
-                  // Layout Principal: 2 Colunas no Desktop ou 1 Coluna no Mobile
-                  if (isDesktop)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Coluna Esquerda: Dados do Chamado, Bento SLA & Descrição
-                        Expanded(
-                          flex: 11,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildTicketHeader(),
-                              const SizedBox(height: 20),
-                              _buildBentoGrid(),
-                              const SizedBox(height: 20),
-                              _buildDescriptionCard(),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 24),
-
-                        // Coluna Direita: Timeline de Histórico & Ações
-                        Expanded(flex: 9, child: _buildTimelineCard()),
-                      ],
-                    )
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTicketHeader(),
-                        const SizedBox(height: 20),
-                        _buildBentoGrid(),
-                        const SizedBox(height: 20),
-                        _buildDescriptionCard(),
-                        const SizedBox(height: 24),
-                        _buildTimelineCard(),
-                      ],
-                    ),
-
-                  const SizedBox(height: 40),
+                  _buildHeaderCard(),
+                  const SizedBox(height: 18),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 900;
+                      final main = Column(
+                        children: [
+                          _buildDescriptionCard(),
+                          const SizedBox(height: 18),
+                          _buildConversationCard(),
+                        ],
+                      );
+                      final side = Column(
+                        children: [
+                          _buildAssignmentCard(),
+                          const SizedBox(height: 18),
+                          _buildSolutionCard(),
+                          if (_canTreat) ...[
+                            const SizedBox(height: 18),
+                            _buildSimilarTicketsCard(),
+                          ],
+                        ],
+                      );
+                      if (!wide) {
+                        return Column(
+                          children: [main, const SizedBox(height: 18), side],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 7, child: main),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 4, child: side),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  /// TopAppBar com logotipo e avatar técnico
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: AppColors.surface.withValues(alpha: 0.85),
+      backgroundColor: AppColors.surface.withValues(alpha: 0.9),
       elevation: 0,
-      centerTitle: false,
       title: Row(
         children: [
           Container(
             width: 32,
             height: 32,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 1.0,
-              ),
-              gradient: const RadialGradient(
+              gradient: RadialGradient(
                 colors: [Color(0xFF0066FF), Color(0xFF001849)],
               ),
             ),
-            child: const Center(
-              child: Icon(
-                Icons.terminal_rounded,
-                size: 18,
-                color: AppColors.brandTitle,
-              ),
+            child: const Icon(
+              Icons.terminal_rounded,
+              size: 18,
+              color: AppColors.brandTitle,
             ),
           ),
           const SizedBox(width: 10),
@@ -440,36 +599,167 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
           ),
         ],
       ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1.0),
-        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
+    );
+  }
+
+  Widget _buildBackButton() {
+    final label = widget.openedFromSimilar
+        ? 'Voltar para o chamado anterior'
+        : widget.openedFromQueue
+        ? 'Voltar para a fila'
+        : 'Voltar';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+        label: Text(label),
       ),
     );
   }
 
-  /// Botão de Voltar para Lista
-  Widget _buildBackButton() {
-    return InkWell(
-      onTap: () => Navigator.pop(context),
-      borderRadius: BorderRadius.circular(6.0),
+  Widget _buildHeaderCard() {
+    final id = _ticket['id'] as String;
+    final category = _ticket['categoria'] as String?;
+    final keywords = (_ticket['palavras_chave'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .toList(growable: false);
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Text(
+                '#${id.substring(0, 8).toUpperCase()}',
+                style: AppTextStyles.sectionHeader,
+              ),
+              _statusBadge(_ticket['estado'] as String? ?? 'aberto'),
+              _smallBadge(SupportAreas.label(category), AppColors.brandTitle),
+              _smallBadge(
+                _isRequester ? 'Visão do requerente' : 'Visão técnica',
+                const Color(0xFF74D7FF),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _ticket['titulo'] as String? ?? 'Chamado',
+            style: AppTextStyles.screenTitle.copyWith(fontSize: 26),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _isRequester
+                ? 'Acompanhe as interações e avalie a solução enviada pela equipe.'
+                : 'Solicitante: ${_requester['nome_completo'] ?? 'Usuário'} • ${_requester['email'] ?? 'E-mail indisponível'}',
+            style: AppTextStyles.screenSubtitle,
+          ),
+          if (keywords.isNotEmpty && _canTreat) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: keywords
+                  .map(
+                    (keyword) => Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(keyword),
+                      backgroundColor: AppColors.surfaceContainer,
+                      side: const BorderSide(color: AppColors.cardBorder),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDescriptionCard() {
+    return _sectionCard(
+      icon: Icons.subject_rounded,
+      title: 'Descrição do chamado',
+      child: Text(
+        _ticket['descricao'] as String? ?? 'Descrição indisponível.',
+        style: GoogleFonts.inter(
+          color: AppColors.textLabel,
+          fontSize: 14,
+          height: 1.55,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConversationCard() {
+    final currentUserId = BackendConfig.isConfigured
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    final threadHeight = (_messages.length * 104.0 + 40)
+        .clamp(210.0, 520.0)
+        .toDouble();
+    return _sectionCard(
+      icon: Icons.forum_outlined,
+      title: 'Conversa do chamado',
+      trailing: _smallBadge(
+        '${_messages.length} ${_messages.length == 1 ? 'mensagem' : 'mensagens'}',
+        AppColors.textGray,
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: threadHeight,
+            decoration: BoxDecoration(
+              color: AppColors.background.withValues(alpha: 0.42),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.cardBorder),
+            ),
+            child: _messages.isEmpty
+                ? _buildEmptyConversation()
+                : ListView.separated(
+                    controller: _conversationController,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 18,
+                    ),
+                    itemCount: _messages.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 13),
+                    itemBuilder: (context, index) =>
+                        _buildChatMessage(_messages[index], currentUserId),
+                  ),
+          ),
+          const SizedBox(height: 12),
+          if (_isResolved)
+            _buildClosedConversationNotice()
+          else
+            _buildMessageComposer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyConversation() {
+    return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
-        child: Row(
+        padding: const EdgeInsets.all(24),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.arrow_back_rounded,
-              size: 18,
+              Icons.chat_bubble_outline_rounded,
               color: AppColors.textGray,
+              size: 32,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(height: 10),
             Text(
-              'Voltar para Lista',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textGray,
-              ),
+              _isRequester
+                  ? 'Envie uma mensagem para complementar seu chamado.'
+                  : 'Inicie o atendimento e converse com o requerente.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.screenSubtitle,
             ),
           ],
         ),
@@ -477,686 +767,682 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     );
   }
 
-  /// Cabeçalho do Chamado (Tags, Título e Solicitante)
-  Widget _buildTicketHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Tags: ID + Badge Crítico
-        Row(
+  Widget _buildChatMessage(
+    Map<String, dynamic> message,
+    String? currentUserId,
+  ) {
+    final own = message['autor_id'] == currentUserId;
+    final authorRole = message['autor_papel'] as String?;
+    final requesterAuthor = message['autor_id'] == _requester['id'];
+    final technicalAuthor =
+        !requesterAuthor &&
+        (authorRole == 'tecnico' || authorRole == 'super_admin');
+    final author = own
+        ? 'Você'
+        : (_isRequester && technicalAuthor
+              ? 'Equipe técnica'
+              : message['autor_nome'] as String? ?? 'Usuário');
+    final role = own
+        ? (_isRequester ? 'Requerente' : 'Equipe técnica')
+        : technicalAuthor
+        ? (_isRequester ? 'Atendimento' : _roleLabel(authorRole))
+        : 'Requerente';
+    final bubbleColor = own
+        ? AppColors.primaryButton.withValues(alpha: 0.2)
+        : technicalAuthor
+        ? const Color(0xFF18304A)
+        : AppColors.surfaceContainer;
+    final accentColor = own
+        ? AppColors.brandTitle
+        : technicalAuthor
+        ? const Color(0xFF74D7FF)
+        : const Color(0xFFC3F400);
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10.0,
-                vertical: 4.0,
+            if (!own) ...[
+              _chatAvatar(technicalAuthor, accentColor),
+              const SizedBox(width: 8),
+            ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * 0.78,
               ),
-              decoration: BoxDecoration(
-                color: AppColors.primaryButton.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4.0),
-                border: Border.all(
-                  color: AppColors.brandTitle.withValues(alpha: 0.3),
-                  width: 1.0,
-                ),
-              ),
-              child: Text(
-                widget.ticketId,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.brandTitle,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            if (widget.isCritical)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10.0,
-                  vertical: 4.0,
-                ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(13, 10, 13, 9),
                 decoration: BoxDecoration(
-                  color: const Color(0x26FFB4AB),
-                  borderRadius: BorderRadius.circular(20.0),
-                  border: Border.all(
-                    color: const Color(0x4DFFB4AB),
-                    width: 1.0,
+                  color: bubbleColor,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(15),
+                    topRight: const Radius.circular(15),
+                    bottomLeft: Radius.circular(own ? 15 : 4),
+                    bottomRight: Radius.circular(own ? 4 : 15),
                   ),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x33FFB4AB), blurRadius: 8),
-                  ],
+                  border: Border.all(color: accentColor.withValues(alpha: 0.3)),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFFFB4AB),
-                        boxShadow: [
-                          BoxShadow(color: Color(0xFFFFB4AB), blurRadius: 6),
-                        ],
+                    Wrap(
+                      spacing: 7,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(author, style: AppTextStyles.fieldLabel),
+                        Text(
+                          role,
+                          style: GoogleFonts.inter(
+                            color: accentColor,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      message['conteudo'] as String? ?? '',
+                      style: GoogleFonts.inter(
+                        color: AppColors.textLabel,
+                        fontSize: 13,
+                        height: 1.45,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'CRÍTICO',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFFFB4AB),
-                        letterSpacing: 0.8,
+                    const SizedBox(height: 5),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        _formatDate(message['criado_em']),
+                        style: GoogleFonts.inter(
+                          color: AppColors.textGray,
+                          fontSize: 9,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
+            ),
+            if (own) ...[
+              const SizedBox(width: 8),
+              _chatAvatar(technicalAuthor, accentColor),
+            ],
           ],
         ),
-        const SizedBox(height: 12),
+      ),
+    );
+  }
 
-        // Título do Chamado
-        Text(
-          widget.ticketTitle,
-          style: GoogleFonts.sora(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textWhite,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 10),
+  Widget _chatAvatar(bool technicalAuthor, Color color) {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.13),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Icon(
+        technicalAuthor
+            ? Icons.support_agent_rounded
+            : Icons.person_outline_rounded,
+        size: 17,
+        color: color,
+      ),
+    );
+  }
 
-        // Solicitante & Departamento
-        Row(
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.surfaceContainerHigh,
+  Widget _buildMessageComposer() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _messageController,
+              enabled: !isSubmitting,
+              minLines: 1,
+              maxLines: 5,
+              maxLength: 4000,
+              style: AppTextStyles.inputText,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                counterText: '',
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                hintText: _isRequester
+                    ? 'Escreva para a equipe técnica...'
+                    : 'Escreva para o requerente...',
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13.0),
-                child: Image.network(
-                  'https://lh3.googleusercontent.com/aida-public/AB6AXuD7C7I6peFtbulsAB5bfIkZAtoEaWIKPWRP7htnhNlbl9pGd1BHC1bCfjm-nY-aqX7uYngOIrH3wR1AL-iOkDZHbpjykWirWK4yqIUXkcJbpdXV68e_Qh0-nVCpgZTpt4FM0elyhPAiTUsqVZtg9o2nAw2NPbdUJ6xrxiX932h7e6VYUaj_3sA-_kv2yTepNSjIgNb1XbfFjgNYqfLXImMoj28OSeGknBSRcFmA0zuUquTfwE6VFE96AQ',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.person_rounded,
-                    size: 16,
-                    color: AppColors.textGray,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Enviar mensagem',
+            onPressed: isSubmitting ? null : _sendMessage,
+            icon: isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.send_rounded, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClosedConversationNotice() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC3F400).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFFC3F400).withValues(alpha: 0.25),
+        ),
+      ),
+      child: Text(
+        _resolvedByAi
+            ? 'Conversa encerrada após a solução da triagem automática.'
+            : 'Conversa encerrada após a aprovação da solução.',
+        textAlign: TextAlign.center,
+        style: GoogleFonts.inter(
+          color: const Color(0xFFC3F400),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  String _roleLabel(String? role) => switch (role) {
+    'super_admin' => 'Super-admin',
+    'tecnico' => 'Técnico',
+    _ => 'Requerente',
+  };
+
+  Widget _buildAssignmentCard() {
+    return _sectionCard(
+      icon: Icons.groups_outlined,
+      title: _isRequester
+          ? 'Responsáveis pelo atendimento'
+          : 'Responsáveis atribuídos',
+      child: _technicians.isEmpty
+          ? Text(
+              _resolvedByAi
+                  ? 'Resolvido pela triagem automática, sem atribuição à equipe técnica.'
+                  : _isRequester
+                  ? 'Aguardando a primeira interação da equipe técnica.'
+                  : 'Nenhum responsável interagiu neste chamado.',
+              style: AppTextStyles.screenSubtitle,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isRequester) ...[
+                  Text(
+                    _technicians.length == 1
+                        ? 'Este chamado está atribuído a:'
+                        : 'Este chamado está atribuído a '
+                              '${_technicians.length} responsáveis:',
+                    style: AppTextStyles.screenSubtitle,
                   ),
+                  const SizedBox(height: 9),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _technicians
+                      .map(
+                        (technician) {
+                          final name =
+                              technician['nome_completo'] as String? ??
+                              'Responsável';
+                          final role = technician['papel'] as String?;
+                          return _smallBadge(
+                            role == null ? name : '$name · ${_roleLabel(role)}',
+                            const Color(0xFF74D7FF),
+                          );
+                        },
+                      )
+                      .toList(growable: false),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildSolutionCard() {
+    final pending = _pendingSolution;
+    return _sectionCard(
+      icon: Icons.task_alt_rounded,
+      title: 'Resolução',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_resolvedByAi)
+            _buildAiResolution()
+          else if (_solutions.isEmpty)
+            Text(
+              _isRequester
+                  ? 'A equipe ainda não enviou uma solução para aprovação.'
+                  : 'Registre a solução quando o problema estiver corrigido.',
+              style: AppTextStyles.screenSubtitle,
+            )
+          else
+            ..._solutions.map(_buildSolutionHistoryItem),
+          if (pending != null && _isRequester) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isSubmitting ? null : _rejectSolution,
+                    child: const Text('RECUSAR'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: isSubmitting ? null : _acceptSolution,
+                    child: const Text('ACEITAR'),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (pending != null && _canTreat) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Aguardando a aprovação do requerente.',
+              style: AppTextStyles.screenSubtitle.copyWith(
+                color: const Color(0xFFFFD166),
+              ),
+            ),
+          ] else if (_canTreat && !_isResolved && !_awaitingApproval) ...[
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: isSubmitting ? null : _proposeSolution,
+              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+              label: const Text('PROPOR SOLUÇÃO'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAiResolution() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC3F400).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFFC3F400).withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Resolvido durante a triagem automática',
+                  style: AppTextStyles.fieldLabel,
+                ),
+              ),
+              _smallBadge('Resolvido pela IA', const Color(0xFFC3F400)),
+            ],
+          ),
+          const SizedBox(height: 9),
+          if (_aiSolutions.isEmpty)
+            Text(
+              'A orientação usada na resolução não está disponível.',
+              style: AppTextStyles.screenSubtitle,
+            )
+          else
+            ..._aiSolutions.map(
+              (solution) => Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        color: Color(0xFFC3F400),
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        solution,
+                        style: GoogleFonts.inter(
+                          color: AppColors.textLabel,
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSolutionHistoryItem(Map<String, dynamic> solution) {
+    final state = solution['estado'] as String? ?? 'aguardando';
+    final color = switch (state) {
+      'aceita' => const Color(0xFFC3F400),
+      'recusada' => AppColors.error,
+      _ => const Color(0xFFFFD166),
+    };
+    final label = switch (state) {
+      'aceita' => 'Aceita',
+      'recusada' => 'Recusada',
+      _ => 'Aguardando aprovação',
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isRequester
+                      ? 'Solução proposta pela equipe'
+                      : 'Proposta por ${solution['proposta_por_nome'] ?? 'Técnico'}',
+                  style: AppTextStyles.fieldLabel,
+                ),
+              ),
+              _smallBadge(label, color),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            solution['conteudo'] as String? ?? '',
+            style: GoogleFonts.inter(
+              color: AppColors.textLabel,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          if (state == 'recusada') ...[
+            const SizedBox(height: 9),
             Text(
-              '${widget.userName} • ${widget.department}',
-              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textGray),
+              'Justificativa: ${solution['justificativa_recusa'] ?? ''}',
+              style: GoogleFonts.inter(
+                color: AppColors.error,
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _buildMetadataBadge(
-              Icons.category_outlined,
-              SupportAreas.label(widget.ticketCategory),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSimilarTicketsCard() {
+    return _sectionCard(
+      icon: Icons.manage_search_rounded,
+      title: 'Chamados semelhantes',
+      trailing: _similarTickets.isEmpty
+          ? null
+          : _smallBadge(
+              '${_similarTickets.length} carregados',
               AppColors.brandTitle,
             ),
-            if (_loadingAssignments)
-              _buildMetadataBadge(
-                Icons.hourglass_top_rounded,
-                'Carregando responsáveis',
-                AppColors.textGray,
-              )
-            else if (_assignedTechnicians.isEmpty)
-              _buildMetadataBadge(
-                Icons.group_outlined,
-                'Sem técnico atribuído',
-                AppColors.textGray,
-              )
-            else
-              ..._assignedTechnicians.map(
-                (name) => _buildMetadataBadge(
-                  Icons.engineering_outlined,
-                  name,
-                  const Color(0xFF74D7FF),
-                ),
-              ),
+      child: _buildSimilarTicketsContent(),
+    );
+  }
+
+  Widget _buildSimilarTicketsContent() {
+    if (_similarTickets.isEmpty) {
+      if (_loadingSimilar) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (_similarLoadError != null) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_similarLoadError!, style: AppTextStyles.screenSubtitle),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _reloadSimilarTickets,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('TENTAR NOVAMENTE'),
+            ),
           ],
-        ),
+        );
+      }
+      return Text(
+        'Nenhum chamado resolvido semelhante foi encontrado.',
+        style: AppTextStyles.screenSubtitle,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._similarTickets.map(_buildSimilarTicketItem),
+        if (_similarLoadError != null) ...[
+          Text(
+            _similarLoadError!,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.screenSubtitle.copyWith(color: AppColors.error),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_loadingSimilar)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_hasMoreSimilar)
+          OutlinedButton.icon(
+            onPressed: _loadMoreSimilarTickets,
+            icon: Icon(
+              _similarLoadError == null
+                  ? Icons.expand_more_rounded
+                  : Icons.refresh_rounded,
+              size: 18,
+            ),
+            label: Text(
+              _similarLoadError == null ? 'VER MAIS 3' : 'TENTAR NOVAMENTE',
+            ),
+          ),
       ],
     );
   }
 
-  Widget _buildMetadataBadge(IconData icon, String label, Color color) {
+  Widget _buildSimilarTicketItem(Map<String, dynamic> ticket) {
+    final ticketId = ticket['id'];
+    final keywords =
+        (ticket['palavras_chave'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .join(', ');
+    final wordsInCommon = (ticket['palavras_em_comum'] as num? ?? 0).toInt();
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  ticket['titulo'] as String? ?? 'Chamado',
+                  style: AppTextStyles.fieldLabel,
+                ),
+              ),
+              if (wordsInCommon > 0)
+                _smallBadge(
+                  '$wordsInCommon ${wordsInCommon == 1 ? 'termo' : 'termos'}',
+                  const Color(0xFFC3F400),
+                ),
+            ],
+          ),
+          if (keywords.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              keywords,
+              style: GoogleFonts.inter(
+                color: AppColors.brandTitle,
+                fontSize: 11,
+              ),
+            ),
+          ],
+          const SizedBox(height: 7),
+          Text(
+            ticket['solucao_registrada'] as String? ??
+                'Consulte o histórico para avaliar a resolução.',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.screenSubtitle,
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              key: ticketId is String
+                  ? ValueKey('consultar-chamado-$ticketId')
+                  : null,
+              onPressed: ticketId is String
+                  ? () => _openSimilarTicket(ticket)
+                  : null,
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: const Text('CONSULTAR CHAMADO'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required IconData icon,
+    required String title,
+    required Widget child,
+    Widget? trailing,
+  }) {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.brandTitle, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.screenTitle.copyWith(fontSize: 16),
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _smallBadge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Grid Bento de Indicadores (SLA + Ambiente)
-  Widget _buildBentoGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 460;
-
-        final slaCard = Container(
-          padding: const EdgeInsets.all(18.0),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(color: AppColors.cardBorder, width: 1.0),
-            gradient: LinearGradient(
-              colors: [const Color(0x1AFFB4AB), Colors.transparent],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'SLA RESOLUÇÃO',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textGray,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.timer_rounded,
-                    size: 18,
-                    color: Color(0xFFFFB4AB),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    widget.slaTime,
-                    style: GoogleFonts.sora(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFFFB4AB),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'restante',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      color: const Color(0xB3FFB4AB),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Barra de Progresso do SLA
-              Container(
-                height: 4,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(2.0),
-                ),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 0.92,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFB4AB),
-                      borderRadius: BorderRadius.circular(2.0),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0xFFFFB4AB), blurRadius: 8),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-
-        final ambienteCard = Container(
-          padding: const EdgeInsets.all(18.0),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(color: AppColors.cardBorder, width: 1.0),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'AMBIENTE',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textGray,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.computer_rounded,
-                    size: 18,
-                    color: AppColors.brandTitle,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Sistema',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      color: AppColors.textGray,
-                    ),
-                  ),
-                  Text(
-                    'Dell Latitude 5420',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textWhite,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Divider(color: Color(0x0FFFFFFF), height: 1),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'IP Origem',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      color: AppColors.textGray,
-                    ),
-                  ),
-                  Text(
-                    'Hardware / Estação',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textWhite,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-
-        if (isNarrow) {
-          return Column(
-            children: [slaCard, const SizedBox(height: 14), ambienteCard],
-          );
-        }
-
-        return Row(
-          children: [
-            Expanded(child: slaCard),
-            const SizedBox(width: 16),
-            Expanded(child: ambienteCard),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Card de Descrição Original do Chamado
-  Widget _buildDescriptionCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14.0),
-        border: Border.all(color: AppColors.cardBorder, width: 1.0),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A0066FF),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14.0),
-        child: Stack(
-          children: [
-            // Linha lateral azul
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 3.5,
-              child: Container(color: AppColors.primaryButton),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.description_rounded,
-                        size: 20,
-                        color: AppColors.brandTitle,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Descrição Original',
-                        style: GoogleFonts.sora(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brandTitle,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    widget.ticketDescription,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.textWhite.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 
-  /// Card da Linha do Tempo (Histórico & Interações)
-  Widget _buildTimelineCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: AppColors.cardBorder, width: 1.0),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header da Timeline
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 18.0,
-              vertical: 14.0,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-              border: Border(
-                bottom: BorderSide(color: Color(0x14FFFFFF), width: 1.0),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.history_rounded,
-                      size: 20,
-                      color: AppColors.brandTitle,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Histórico & Interações',
-                      style: GoogleFonts.sora(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textWhite,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8.0,
-                    vertical: 3.0,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryButton.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4.0),
-                  ),
-                  child: Text(
-                    '${_timelineEvents.length} Eventos',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brandTitle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Widget _statusBadge(String status) {
+    final color = switch (status) {
+      'resolvido' => const Color(0xFFC3F400),
+      'aguardando_aprovacao' => const Color(0xFFFFD166),
+      'em_andamento' => const Color(0xFF74D7FF),
+      'em_analise' => AppColors.brandTitle,
+      _ => AppColors.error,
+    };
+    final label = switch (status) {
+      'resolvido' => 'Resolvido',
+      'aguardando_aprovacao' => 'Aguardando aprovação',
+      'em_andamento' => 'Em andamento',
+      'em_analise' => 'Em análise',
+      _ => 'Aberto',
+    };
+    return _smallBadge(label, color);
+  }
 
-          // Lista de Eventos da Timeline
-          Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _timelineEvents.length,
-              itemBuilder: (context, index) {
-                final event = _timelineEvents[index];
-                final isLast = index == _timelineEvents.length - 1;
-
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Ícone e Linha Vertical
-                      Column(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: event.isTechnician
-                                  ? AppColors.primaryButton.withValues(
-                                      alpha: 0.2,
-                                    )
-                                  : AppColors.surfaceContainerHigh,
-                              border: Border.all(
-                                color: event.isTechnician
-                                    ? AppColors.primaryButton
-                                    : Colors.white.withValues(alpha: 0.1),
-                                width: event.isTechnician ? 1.5 : 1.0,
-                              ),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                event.icon,
-                                size: 18,
-                                color: event.iconColor,
-                              ),
-                            ),
-                          ),
-                          if (!isLast)
-                            Expanded(
-                              child: Container(
-                                width: 2,
-                                margin: const EdgeInsets.symmetric(
-                                  vertical: 4.0,
-                                ),
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Color(0x800066FF),
-                                      Color(0x1AFFFFFF),
-                                    ],
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(width: 14),
-
-                      // Conteúdo do Evento
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: isLast ? 0 : 20.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    event.author,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: event.author == 'IA OnSupport'
-                                          ? AppColors.brandTitle
-                                          : AppColors.textWhite,
-                                    ),
-                                  ),
-                                  Text(
-                                    event.time,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      color: AppColors.textGray,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              if (event.containerBg != null)
-                                Container(
-                                  padding: const EdgeInsets.all(12.0),
-                                  decoration: BoxDecoration(
-                                    color: event.containerBg,
-                                    borderRadius: BorderRadius.circular(8.0),
-                                    border: Border.all(
-                                      color:
-                                          event.containerBorder ??
-                                          Colors.white.withValues(alpha: 0.05),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    event.content,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      height: 1.4,
-                                      color: AppColors.textWhite.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      fontStyle: event.isItalic
-                                          ? FontStyle.italic
-                                          : FontStyle.normal,
-                                    ),
-                                  ),
-                                )
-                              else
-                                Text(
-                                  event.content,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13,
-                                    height: 1.4,
-                                    color: AppColors.textGray,
-                                    fontStyle: event.isItalic
-                                        ? FontStyle.italic
-                                        : FontStyle.normal,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Botão Inferior Responder
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Color(0x14FFFFFF), width: 1.0),
-              ),
-            ),
-            child: ElevatedButton.icon(
-              onPressed: _showResponseDialog,
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: Text(
-                'Responder',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryButton,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.0),
-                ),
-                elevation: 4,
-                shadowColor: const Color(0x660066FF),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  String _formatDate(dynamic value) {
+    final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
+    if (date == null) return 'Agora';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month $hour:$minute';
   }
 }

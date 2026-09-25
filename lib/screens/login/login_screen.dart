@@ -27,9 +27,10 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
 
   Future<void> _signIn() async {
-    if (_emailController.text.trim().isEmpty ||
+    if (_companyCodeController.text.trim().isEmpty ||
+        _emailController.text.trim().isEmpty ||
         _passwordController.text.isEmpty) {
-      showBackendMessage('Preencha e-mail e senha.');
+      showBackendMessage('Preencha código da empresa, e-mail e senha.');
       return;
     }
     await runBackendAction((repository) async {
@@ -39,25 +40,6 @@ class _LoginScreenState extends State<LoginScreen>
         password: _passwordController.text,
       );
       if (!mounted) return;
-      if (profile['papel'] == 'super_admin') {
-        final company = profile['empresas'] as Map<String, dynamic>;
-        await showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Código da empresa'),
-            content: SelectableText(
-              'Compartilhe este código com sua equipe:\n${company['codigo']}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('CONTINUAR'),
-              ),
-            ],
-          ),
-        );
-        if (!mounted) return;
-      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
@@ -157,8 +139,9 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                   const SizedBox(height: 6),
                   AppTextField(
-                    placeholder: 'Código (opcional para super-admin)',
+                    placeholder: 'Digite o código da empresa',
                     controller: _companyCodeController,
+                    textCapitalization: TextCapitalization.characters,
                   ),
                   const SizedBox(height: 16),
 

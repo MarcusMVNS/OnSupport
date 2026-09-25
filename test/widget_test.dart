@@ -5,19 +5,39 @@ import 'package:onsupport/screens/register/register_user_screen.dart';
 import 'package:onsupport/screens/register/register_company_screen.dart';
 import 'package:onsupport/screens/pending_access/pending_access_screen.dart';
 import 'package:onsupport/screens/company/company_settings_screen.dart';
+import 'package:onsupport/screens/dashboard/dashboard_screen.dart';
 import 'package:onsupport/screens/users/user_management_screen.dart';
 import 'package:onsupport/screens/tickets/tickets_screen.dart';
+import 'package:onsupport/screens/tickets/ticket_detail_screen.dart';
 import 'package:onsupport/screens/profile/profile_screen.dart';
+import 'package:onsupport/core/constants/support_areas.dart';
 import 'package:onsupport/widgets/app_bottom_nav_bar.dart';
 import 'package:onsupport/widgets/app_notification.dart';
 
 void main() {
+  test('Áreas técnicas possuem rótulos em português', () {
+    expect(SupportAreas.values, hasLength(9));
+    expect(SupportAreas.label('rede'), 'Redes');
+    expect(SupportAreas.label('seguranca'), 'Segurança da Informação');
+  });
+
   testWidgets('Login vazio não permite entrar', (tester) async {
     await tester.pumpWidget(const OnSupportApp());
     await tester.tap(find.text('ENTRAR'));
     await tester.pump();
-    expect(find.text('Preencha e-mail e senha.'), findsOneWidget);
+    expect(
+      find.text('Preencha código da empresa, e-mail e senha.'),
+      findsOneWidget,
+    );
     expect(find.text('Acesso ao Sistema'), findsOneWidget);
+  });
+
+  testWidgets('Código da empresa é obrigatório para todos os acessos', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const OnSupportApp());
+    expect(find.text('Digite o código da empresa'), findsOneWidget);
+    expect(find.textContaining('opcional'), findsNothing);
   });
 
   testWidgets('Login sem Supabase não libera administrador simulado', (
@@ -112,6 +132,27 @@ void main() {
     );
   });
 
+  testWidgets('Dashboard não usa métricas ou atividades demonstrativas', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DashboardScreen(
+          userRole: UserRole.technician,
+          userName: 'Técnico de Teste',
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Configure o Supabase para carregar o dashboard.'),
+      findsOneWidget,
+    );
+    expect(find.text('Carlos'), findsNothing);
+    expect(find.text('Internet lenta no escritório'), findsNothing);
+    expect(find.text('Dell Latitude 5420'), findsNothing);
+  });
+
   testWidgets('Novo chamado inicia a triagem com IA', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: TicketsScreen()));
     await tester.tap(find.byIcon(Icons.add_rounded).first);
@@ -133,6 +174,25 @@ void main() {
     expect(find.text('Fila de Atendimento'), findsOneWidget);
     expect(find.text('Novo Chamado'), findsNothing);
     expect(find.byIcon(Icons.add_rounded), findsNothing);
+  });
+
+  testWidgets('Detalhe do chamado não exibe dados demonstrativos', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: TicketDetailScreen(
+          ticketId: '00000000-0000-0000-0000-000000000001',
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Configure o Supabase para carregar o chamado.'),
+      findsOneWidget,
+    );
+    expect(find.text('Carlos Mendes'), findsNothing);
+    expect(find.text('Dell Latitude 5420'), findsNothing);
   });
 
   testWidgets('Notificação aparece no canto inferior direito', (tester) async {

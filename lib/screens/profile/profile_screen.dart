@@ -10,7 +10,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../core/constants/support_areas.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../../widgets/app_text_field.dart';
 import '../login/login_screen.dart';
@@ -390,7 +389,20 @@ class _ProfileScreenState extends State<ProfileScreen>
     _ => 'Requerente',
   };
 
-  String? get _supportArea => _profile?['area_atuacao'] as String?;
+  List<String> get _supportAreaNames {
+    final relations = _profile?['tecnicos_areas'] as List<dynamic>? ?? const [];
+    return relations
+        .whereType<Map>()
+        .map((relation) {
+          final area = relation['areas_suporte'];
+          if (area is Map && area['nome'] is String) {
+            return area['nome'] as String;
+          }
+          return relation['area_codigo'];
+        })
+        .whereType<String>()
+        .toList(growable: false);
+  }
 
   String get _shortId {
     final id = _profile?['id'] as String?;
@@ -640,37 +652,39 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             if (_profile?['papel'] == 'tecnico')
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12.0,
-                  vertical: 5.0,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0x2674D7FF),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0x6674D7FF),
-                    width: 1.0,
+              ..._supportAreaNames.map(
+                (area) => Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12.0,
+                    vertical: 5.0,
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.category_outlined,
-                      size: 14,
-                      color: Color(0xFF74D7FF),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2674D7FF),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: const Color(0x6674D7FF),
+                      width: 1.0,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      SupportAreas.label(_supportArea),
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF74D7FF),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.category_outlined,
+                        size: 14,
+                        color: Color(0xFF74D7FF),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        area,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF74D7FF),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 

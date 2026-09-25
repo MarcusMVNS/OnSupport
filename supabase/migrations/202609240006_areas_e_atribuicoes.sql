@@ -152,8 +152,8 @@ begin
     where c.empresa_id = perfil_atual.empresa_id
       and c.estado <> 'resolvido'
     order by c.criado_em desc
-    offset greatest(coalesce(deslocamento, 0), 0)
-    limit greatest(least(coalesce(limite_resultados, 50), 100), 1);
+    limit greatest(least(coalesce(limite_resultados, 50), 100), 1)
+    offset greatest(coalesce(deslocamento, 0), 0);
     return;
   end if;
 
@@ -170,8 +170,8 @@ begin
     and c.categoria = perfil_atual.area_atuacao
     and c.estado <> 'resolvido'
   order by c.criado_em desc
-  offset greatest(coalesce(deslocamento, 0), 0)
-  limit greatest(least(coalesce(limite_resultados, 50), 100), 1);
+  limit greatest(least(coalesce(limite_resultados, 50), 100), 1)
+  offset greatest(coalesce(deslocamento, 0), 0);
 end;
 $$;
 revoke all on function public.listar_fila_chamados(integer, integer)

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class TriageException implements Exception {
@@ -105,7 +107,10 @@ class OnSupportRepository {
     if (id == null) throw const AuthException('Entre na sua conta.');
     return client
         .from('perfis')
-        .select('*, empresas(codigo, nome)')
+        .select(
+          '*, empresas(codigo, nome), '
+          'tecnicos_areas(area_codigo, areas_suporte(nome, dominio_codigo))',
+        )
         .eq('id', id)
         .single();
   }
@@ -115,6 +120,10 @@ class OnSupportRepository {
     required String email,
     required String password,
   }) async {
+    final normalizedCompanyCode = companyCode.trim().toUpperCase();
+    if (normalizedCompanyCode.isEmpty) {
+      throw const AuthException('Informe o código da empresa.');
+    }
     await client.auth.signInWithPassword(
       email: email.trim(),
       password: password,
@@ -122,10 +131,7 @@ class OnSupportRepository {
     try {
       final profile = await currentProfile();
       final company = profile['empresas'] as Map<String, dynamic>;
-      final adminFirstAccess =
-          companyCode.trim().isEmpty && profile['papel'] == 'super_admin';
-      if (!adminFirstAccess &&
-          company['codigo'] != companyCode.trim().toUpperCase()) {
+      if (company['codigo'] != normalizedCompanyCode) {
         throw const AuthException('Código da empresa incorreto.');
       }
       if (profile['estado'] == 'bloqueado' ||
@@ -143,23 +149,105 @@ class OnSupportRepository {
 
   Future<Map<String, dynamic>> updateProfile({
     required String fullName,
+    required String department,
+    required String jobTitle,
     String? phone,
+    String? extension,
+    required String themePreference,
     required bool pushNotifications,
     required bool systemEmails,
   }) async {
+    _requireUserId();
+    final result = await client.rpc(
+      'atualizar_meu_perfil',
+      params: {
+        'novo_nome_completo': fullName.trim(),
+        'novo_departamento': department.trim(),
+        'novo_cargo': jobTitle.trim(),
+        'novo_telefone': _optionalText(phone),
+        'novo_ramal': _optionalText(extension),
+        'novo_tema_preferido': themePreference,
+        'receber_notificacoes_push': pushNotifications,
+        'receber_notificacoes_email': systemEmails,
+      },
+    );
+    return _profileFromRpc(result);
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto({
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final userId = _requireUserId();
+    final path = '$userId/avatar';
+
+    await client.storage.from('avatares').uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(
+        cacheControl: '3600',
+        contentType: contentType,
+        upsert: true,
+      ),
+    );
+
+    try {
+      final result = await client.rpc(
+        'definir_foto_perfil',
+        params: {'novo_caminho': path},
+      );
+      return _profileFromRpc(result);
+    } catch (_) {
+      // O arquivo usa um caminho determinístico e pertence apenas ao usuário.
+      // Se o vínculo falhar, a próxima tentativa substitui o mesmo objeto.
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> removeProfilePhoto() async {
+    final profile = await currentProfile();
+    final currentPath = profile['foto_caminho'] as String?;
+    final result = await client.rpc(
+      'definir_foto_perfil',
+      params: {'novo_caminho': null},
+    );
+    final updatedProfile = _profileFromRpc(result);
+
+    if (currentPath != null && currentPath.isNotEmpty) {
+      try {
+        await client.storage.from('avatares').remove([currentPath]);
+      } catch (_) {
+        // O perfil já deixou de apontar para o arquivo. Uma eventual limpeza de
+        // órfãos pode removê-lo depois sem quebrar a foto exibida ao usuário.
+      }
+    }
+    return updatedProfile;
+  }
+
+  Future<String?> profilePhotoSignedUrl(String? path) async {
+    final normalizedPath = path?.trim();
+    if (normalizedPath == null || normalizedPath.isEmpty) return null;
+    return client.storage.from('avatares').createSignedUrl(
+      normalizedPath,
+      60 * 60,
+      cacheNonce: DateTime.now().millisecondsSinceEpoch.toString(),
+    );
+  }
+
+  String _requireUserId() {
     final id = client.auth.currentUser?.id;
     if (id == null) throw const AuthException('Entre na sua conta.');
-    return client
-        .from('perfis')
-        .update({
-          'nome_completo': fullName.trim(),
-          'telefone': phone?.trim().isEmpty == true ? null : phone?.trim(),
-          'receber_push': pushNotifications,
-          'receber_emails': systemEmails,
-        })
-        .eq('id', id)
-        .select()
-        .single();
+    return id;
+  }
+
+  String? _optionalText(String? value) {
+    final normalized = value?.trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
+  Map<String, dynamic> _profileFromRpc(dynamic result) {
+    if (result is Map) return Map<String, dynamic>.from(result);
+    throw const FormatException('Perfil atualizado inválido.');
   }
 
   Future<void> changePassword({
@@ -191,23 +279,44 @@ class OnSupportRepository {
     },
   );
 
-  Future<List<Map<String, dynamic>>> listMembers() =>
-      client.from('perfis').select().order('criado_em');
+  Future<List<Map<String, dynamic>>> listMembers() => client
+      .from('perfis')
+      .select(
+        '*, tecnicos_areas(area_codigo, areas_suporte(nome, dominio_codigo))',
+      )
+      .order('criado_em');
+
+  Future<List<Map<String, dynamic>>> listSupportAreas() => client
+      .from('areas_suporte')
+      .select('codigo, nome, dominio_codigo, ordem')
+      .eq('ativo', true)
+      .order('ordem');
 
   Future<void> reviewMember({
     required String memberId,
     required String status,
     String role = 'requerente',
-    String? supportArea,
+    List<String> supportAreas = const [],
   }) => client.rpc(
     'revisar_membro',
     params: {
       'membro_id': memberId,
       'novo_estado': status,
       'novo_papel': role,
-      'nova_area_atuacao': supportArea,
+      'novas_areas_atuacao': supportAreas,
     },
   );
+
+  Future<Map<String, dynamic>> dashboard({int periodDays = 30}) async {
+    final result = await client.rpc(
+      'obter_dashboard',
+      params: {'periodo_dias': periodDays},
+    );
+    if (result is! Map) {
+      throw const FormatException('Dashboard inválido.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
 
   Future<List<Map<String, dynamic>>> listOwnTickets({int offset = 0}) {
     final userId = client.auth.currentUser?.id;
@@ -302,14 +411,58 @@ class OnSupportRepository {
     return result;
   }
 
-  Future<void> updateTicketStatus(String ticketId, String status) async {
-    await client
-        .from('chamados')
-        .update({'estado': status})
-        .eq('id', ticketId)
-        .select('id')
-        .single();
+  Future<Map<String, dynamic>> ticketDetails(String ticketId) async {
+    final result = await client.rpc(
+      'obter_detalhes_chamado',
+      params: {'chamado_alvo_id': ticketId},
+    );
+    if (result is! Map) {
+      throw const FormatException('Detalhes do chamado inválidos.');
+    }
+    return Map<String, dynamic>.from(result);
   }
+
+  Future<List<Map<String, dynamic>>> similarTickets(
+    String ticketId, {
+    int limit = 3,
+    int offset = 0,
+  }) async {
+    final result = await client.rpc(
+      'buscar_chamados_semelhantes',
+      params: {
+        'chamado_alvo_id': ticketId,
+        'limite_resultados': limit,
+        'deslocamento_resultados': offset,
+      },
+    );
+    return (result as List<dynamic>)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  Future<String> proposeTicketSolution(String ticketId, String solution) async {
+    final result = await client.rpc(
+      'propor_solucao_chamado',
+      params: {'chamado_alvo_id': ticketId, 'nova_solucao': solution.trim()},
+    );
+    if (result is! String) {
+      throw const FormatException('Identificador de solução inválido.');
+    }
+    return result;
+  }
+
+  Future<void> reviewTicketSolution({
+    required String ticketId,
+    required bool accepted,
+    String? reason,
+  }) => client.rpc(
+    'avaliar_solucao_chamado',
+    params: {
+      'chamado_alvo_id': ticketId,
+      'solucao_aceita': accepted,
+      'justificativa': reason?.trim(),
+    },
+  );
 
   Future<List<Map<String, dynamic>>> listMessages(String ticketId) => client
       .from('mensagens_chamado')

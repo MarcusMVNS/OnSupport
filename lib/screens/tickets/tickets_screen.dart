@@ -15,7 +15,7 @@ import 'ai_chat_ticket_screen.dart';
 import 'ticket_detail_screen.dart';
 
 /// Status possíveis para um chamado.
-enum TicketStatus { inAnalysis, open, inProgress, resolved }
+enum TicketStatus { inAnalysis, open, inProgress, awaitingApproval, resolved }
 
 /// Modelo de dados representativo de um Chamado.
 class TicketItem {
@@ -109,6 +109,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       status: switch (row['estado']) {
         'em_analise' => TicketStatus.inAnalysis,
         'em_andamento' => TicketStatus.inProgress,
+        'aguardando_aprovacao' => TicketStatus.awaitingApproval,
         'resolvido' => TicketStatus.resolved,
         _ => TicketStatus.open,
       },
@@ -188,10 +189,6 @@ class _TicketsScreenState extends State<TicketsScreen> {
       MaterialPageRoute(
         builder: (context) => TicketDetailScreen(
           ticketId: ticket.id,
-          ticketTitle: ticket.title,
-          ticketDescription: ticket.description,
-          ticketCategory: ticket.category,
-          isCritical: ticket.isCriticalSla,
           isAdmin: widget.isAdmin,
           canAccessQueue: widget.canAccessQueue,
           openedFromQueue: widget.queueMode,
@@ -497,6 +494,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
       case TicketStatus.inProgress:
         indicatorColor = AppColors.primaryButton;
         break;
+      case TicketStatus.awaitingApproval:
+        indicatorColor = const Color(0xFFFFD166);
+        break;
       case TicketStatus.resolved:
         indicatorColor = const Color(0x33FFFFFF);
         break;
@@ -705,6 +705,12 @@ class _TicketsScreenState extends State<TicketsScreen> {
         border = const Color(0x4D0066FF);
         text = AppColors.brandTitle;
         label = 'Em Progresso';
+        break;
+      case TicketStatus.awaitingApproval:
+        bg = const Color(0x26FFD166);
+        border = const Color(0x4DFFD166);
+        text = const Color(0xFFFFD166);
+        label = 'Aguardando aprovação';
         break;
       case TicketStatus.resolved:
         bg = const Color(0x1AE2E2E6);
