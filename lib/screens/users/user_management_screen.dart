@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../../core/backend/backend_config.dart';
+import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/constants/support_areas.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../profile/profile_screen.dart';
+import '../tickets/tickets_screen.dart';
 
-/// Tela de Gestão de Usuários do OnSupport (Aprovações, Papéis e Permissões).
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
 
@@ -11,12 +18,32 @@ class UserManagementScreen extends StatefulWidget {
   State<UserManagementScreen> createState() => _UserManagementScreenState();
 }
 
-class _UserManagementScreenState extends State<UserManagementScreen> {
+class _UserManagementScreenState extends State<UserManagementScreen>
+    with BackendAction<UserManagementScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'Todos';
-  int _currentNavIndex = 4; // Empresa / Admin ativo
+  final List<String> _filters = [
+    'Todos',
+    'Pendentes',
+    'Super-admins',
+    'Técnicos',
+    'Requerentes',
+  ];
 
-  final List<String> _filters = ['Todos', 'Pendentes', 'Técnicos', 'Requerentes'];
+  List<Map<String, dynamic>> _members = [];
+  String _selectedFilter = 'Todos';
+  String? _loadError;
+  bool _loading = BackendConfig.isConfigured;
+  final int _currentNavIndex = 4;
+
+  @override
+  void initState() {
+    super.initState();
+    if (BackendConfig.isConfigured) {
+      _loadMembers();
+    } else {
+      _loadError = 'Configure o Supabase para carregar os usuários.';
+    }
+  }
 
   @override
   void dispose() {
@@ -24,207 +51,267 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        showCompanyTab: true,
-        currentIndex: _currentNavIndex,
-        onTap: (index) {
-          setState(() {
-            _currentNavIndex = index;
-          });
-          if (index == 4 && Navigator.canPop(context)) {
-            Navigator.pop(context);
-          }
-        },
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Título da Tela
-                  Text(
-                    'Gestão de Usuários',
-                    style: AppTextStyles.screenTitle.copyWith(fontSize: 24),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Gerencie acessos e permissões no sistema.',
-                    style: AppTextStyles.screenSubtitle,
-                  ),
-                  const SizedBox(height: 18),
+  Future<void> _loadMembers() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final members = await OnSupportRepository(Supabase.instance.client)
+          .listMembers();
+      if (mounted) setState(() => _members = members);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = 'Não foi possível carregar os usuários.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
-                  // Barra de Busca
-                  _buildSearchBar(),
-                  const SizedBox(height: 14),
+  List<Map<String, dynamic>> get _visibleMembers {
+    final query = _searchController.text.trim().toLowerCase();
+    return _members.where((member) {
+      final name = (member['nome_completo'] as String? ?? '').toLowerCase();
+      final email = (member['email'] as String? ?? '').toLowerCase();
+      final role = member['papel'];
+      final status = member['estado'];
+      final matchesQuery =
+          query.isEmpty || name.contains(query) || email.contains(query);
+      final matchesFilter = switch (_selectedFilter) {
+        'Pendentes' => status == 'pendente',
+        'Super-admins' => role == 'super_admin',
+        'Técnicos' => role == 'tecnico',
+        'Requerentes' => role == 'requerente',
+        _ => true,
+      };
+      return matchesQuery && matchesFilter;
+    }).toList();
+  }
 
-                  // Chips de Filtro
-                  _buildFilterChips(),
-                  const SizedBox(height: 24),
+  Future<void> _review(
+    Map<String, dynamic> member, {
+    required String status,
+    required String role,
+    String? supportArea,
+  }) async {
+    await runBackendAction((repository) async {
+      await repository.reviewMember(
+        memberId: member['id'] as String,
+        status: status,
+        role: role,
+        supportArea: supportArea,
+      );
+      await _loadMembers();
+      if (mounted) showBackendSuccess('Acesso do usuário atualizado.');
+    });
+  }
 
-                  // Seção 1: Aguardando Aprovação (Se o filtro permitir)
-                  if (_selectedFilter == 'Todos' || _selectedFilter == 'Pendentes') ...[
-                    _buildSectionHeader('AGUARDANDO APROVAÇÃO'),
-                    const SizedBox(height: 12),
-                    _buildPendingUserCard(
-                      name: 'Carlos Eduardo',
-                      email: 'carlos.ed@empresa.com',
-                      id: '#8821',
-                      role: 'Requerente',
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // Seção 2: Todos os Usuários
-                  if (_selectedFilter != 'Pendentes') ...[
-                    _buildSectionHeader('TODOS OS USUÁRIOS'),
-                    const SizedBox(height: 12),
-                    _buildUserCard(
-                      name: 'Marina Costa',
-                      email: 'marina.costa@empresa.com',
-                      role: 'Admin',
-                      status: 'Ativo',
-                      accentColor: const Color(0xFFC3F400),
-                      roleBgColor: const Color(0x1AC3F400),
-                      roleTextColor: const Color(0xFFC3F400),
-                      statusColor: const Color(0xFFC3F400),
-                      initials: 'MC',
-                    ),
-                    const SizedBox(height: 12),
-                    _buildUserCard(
-                      name: 'Ricardo Silva',
-                      email: 'tech.ricardo@empresa.com',
-                      role: 'Técnico',
-                      status: 'Ativo',
-                      accentColor: AppColors.primaryButton,
-                      roleBgColor: const Color(0x260066FF),
-                      roleTextColor: AppColors.brandTitle,
-                      statusColor: const Color(0xFFC3F400),
-                      initials: 'RS',
-                    ),
-                    const SizedBox(height: 12),
-                    _buildUserCard(
-                      name: 'Ana Julia',
-                      email: 'ana.julia@empresa.com',
-                      role: 'Requerente',
-                      status: 'Bloqueado',
-                      accentColor: const Color(0xFFFFB4AB),
-                      roleBgColor: const Color(0xFF1E2023),
-                      roleTextColor: AppColors.textGray,
-                      statusColor: const Color(0xFFFFB4AB),
-                      initials: 'AJ',
-                      isBlocked: true,
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                ],
+  Future<void> _chooseRole(Map<String, dynamic> member) async {
+    final selectedRole = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.cardBackground,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Alterar tipo de acesso', style: AppTextStyles.screenTitle),
+              const SizedBox(height: 8),
+              _roleOption(
+                context,
+                'requerente',
+                'Requerente',
+                Icons.person_outline,
               ),
-            ),
+              _roleOption(
+                context,
+                'tecnico',
+                'Técnico',
+                Icons.engineering_outlined,
+              ),
+              _roleOption(
+                context,
+                'super_admin',
+                'Super-admin',
+                Icons.admin_panel_settings_outlined,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selectedRole == null || !mounted) return;
+    String? selectedArea;
+    if (selectedRole == 'tecnico') {
+      selectedArea = await _selectSupportArea(
+        currentArea: member['area_atuacao'] as String?,
+      );
+      if (selectedArea == null || !mounted) return;
+    }
+    await _review(
+      member,
+      status: member['estado'] == 'pendente'
+          ? 'ativo'
+          : member['estado'] as String,
+      role: selectedRole,
+      supportArea: selectedArea,
+    );
+  }
+
+  Future<String?> _selectSupportArea({String? currentArea}) {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.cardBackground,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 560),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Text(
+                  'Área de atuação do técnico',
+                  style: AppTextStyles.screenTitle,
+                ),
+              ),
+              ...SupportAreas.values.map(
+                (area) => ListTile(
+                  leading: Icon(
+                    area == currentArea
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: AppColors.brandTitle,
+                  ),
+                  title: Text(
+                    SupportAreas.label(area),
+                    style: AppTextStyles.inputText,
+                  ),
+                  onTap: () => Navigator.pop(context, area),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  /// TopAppBar customizada com título e subtítulo "Centro de Comando"
-  PreferredSizeWidget _buildTopAppBar() {
-    return PreferredSize(
-      preferredSize: const Size.fromHeight(64.0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.85),
-          border: const Border(
-            bottom: BorderSide(
-              color: Color(0x1AFFFFFF),
-              width: 1.0,
-            ),
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A0066FF),
-              blurRadius: 15,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Future<void> _chooseArea(Map<String, dynamic> member) async {
+    final area = await _selectSupportArea(
+      currentArea: member['area_atuacao'] as String?,
+    );
+    if (area == null || !mounted) return;
+    await _review(
+      member,
+      status: member['estado'] == 'pendente'
+          ? 'ativo'
+          : member['estado'] as String,
+      role: 'tecnico',
+      supportArea: area,
+    );
+  }
+
+  Future<void> _approve(Map<String, dynamic> member) async {
+    final role = member['papel'] as String;
+    final area = member['area_atuacao'] as String?;
+    if (role == 'tecnico' && area == null) {
+      await _chooseArea(member);
+      return;
+    }
+    await _review(member, status: 'ativo', role: role, supportArea: area);
+  }
+
+  Widget _roleOption(
+    BuildContext context,
+    String value,
+    String label,
+    IconData icon,
+  ) {
+    return ListTile(
+      leading: Icon(icon, color: AppColors.brandTitle),
+      title: Text(label, style: AppTextStyles.inputText),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.textGray),
+      onTap: () => Navigator.pop(context, value),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final members = _visibleMembers;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: _buildTopAppBar(),
+      bottomNavigationBar: AppBottomNavBar(
+        showCompanyTab: true,
+        showQueueTab: true,
+        currentIndex: _currentNavIndex,
+        onTap: (index) {
+          if (index == _currentNavIndex && Navigator.canPop(context)) {
+            Navigator.pop(context);
+          } else if (index == 0) {
+            Navigator.popUntil(context, (route) => route.isFirst);
+          } else if (index == 1 || index == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TicketsScreen(
+                  isAdmin: true,
+                  canAccessQueue: true,
+                  queueMode: index == 2,
+                ),
+              ),
+            );
+          } else if (index == 3) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const ProfileScreen(isAdmin: true, canAccessQueue: true),
+              ),
+            );
+          }
+        },
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _loadMembers,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        width: 1.0,
-                      ),
-                      gradient: const RadialGradient(
-                        colors: [
-                          Color(0xFF0066FF),
-                          Color(0xFF001849),
-                        ],
-                      ),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 18,
-                        color: AppColors.brandTitle,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'OnSupport',
-                        style: AppTextStyles.brandLogo.copyWith(fontSize: 18),
+                        'Gestão de Usuários',
+                        style: AppTextStyles.screenTitle.copyWith(fontSize: 24),
                       ),
-                      const Text(
-                        'CENTRO DE COMANDO',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.6,
-                          color: Color(0x99B3C5FF),
-                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Gerencie acessos e permissões no sistema.',
+                        style: AppTextStyles.screenSubtitle,
                       ),
+                      const SizedBox(height: 18),
+                      _buildSearchBar(),
+                      const SizedBox(height: 14),
+                      _buildFilterChips(),
+                      const SizedBox(height: 24),
+                      if (_loading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_loadError != null)
+                        _buildMessage(_loadError!, retry: _loadMembers)
+                      else if (members.isEmpty)
+                        _buildMessage('Nenhum usuário encontrado.')
+                      else
+                        ...members.map(_buildMemberCard),
+                      const SizedBox(height: 24),
                     ],
-                  ),
-                ],
-              ),
-              IconButton(
-                onPressed: () {},
-                icon: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.1),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.settings_outlined,
-                    size: 20,
-                    color: AppColors.brandTitle,
                   ),
                 ),
               ),
@@ -235,89 +322,75 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     );
   }
 
-  /// Campo de busca
-  Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+  PreferredSizeWidget _buildTopAppBar() {
+    return AppBar(
+      backgroundColor: AppColors.surface,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'OnSupport',
+            style: AppTextStyles.brandLogo.copyWith(fontSize: 18),
+          ),
+          const Text(
+            'CENTRO DE COMANDO',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.6,
+              color: Color(0x99B3C5FF),
+            ),
+          ),
+        ],
       ),
-      child: TextField(
-        controller: _searchController,
-        style: AppTextStyles.inputText,
-        cursorColor: AppColors.primaryButton,
-        decoration: InputDecoration(
-          hintText: 'Buscar por nome ou e-mail...',
-          hintStyle: AppTextStyles.inputPlaceholder.copyWith(fontSize: 14),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: AppColors.textGray,
-            size: 20,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14.0,
-            vertical: 12.0,
-          ),
+      actions: [
+        IconButton(
+          tooltip: 'Atualizar',
+          onPressed: _loading ? null : _loadMembers,
+          icon: const Icon(Icons.refresh_rounded),
         ),
+      ],
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (_) => setState(() {}),
+      style: AppTextStyles.inputText,
+      decoration: InputDecoration(
+        hintText: 'Buscar por nome ou e-mail...',
+        hintStyle: AppTextStyles.inputPlaceholder,
+        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textGray),
+        filled: true,
+        fillColor: AppColors.cardBackground,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  /// Filtros horizontais
   Widget _buildFilterChips() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: _filters.map((filter) {
-          final isSelected = _selectedFilter == filter;
-
+          final selected = _selectedFilter == filter;
           return Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedFilter = filter;
-                });
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18.0,
-                  vertical: 8.0,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primaryButton.withValues(alpha: 0.2)
-                      : Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(10.0),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primaryButton
-                        : Colors.white.withValues(alpha: 0.1),
-                    width: 1.0,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppColors.primaryButton.withValues(alpha: 0.2),
-                            blurRadius: 10,
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Text(
-                  filter,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? AppColors.brandTitle : AppColors.textGray,
-                  ),
-                ),
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(filter),
+              selected: selected,
+              onSelected: (_) => setState(() => _selectedFilter = filter),
+              selectedColor: AppColors.primaryButton.withValues(alpha: 0.25),
+              backgroundColor: AppColors.cardBackground,
+              labelStyle: TextStyle(
+                color: selected ? AppColors.brandTitle : AppColors.textGray,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+              side: BorderSide(
+                color: selected
+                    ? AppColors.primaryButton
+                    : AppColors.cardBorder,
               ),
             ),
           );
@@ -326,451 +399,197 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     );
   }
 
-  /// Cabeçalho de seção
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: AppTextStyles.sectionHeader.copyWith(
-        fontSize: 11,
-        color: AppColors.textGray,
+  Widget _buildMessage(String message, {VoidCallback? retry}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        children: [
+          Text(message, style: AppTextStyles.screenSubtitle),
+          if (retry != null) ...[
+            const SizedBox(height: 10),
+            TextButton(onPressed: retry, child: const Text('TENTAR NOVAMENTE')),
+          ],
+        ],
       ),
     );
   }
 
-  /// Card de Usuário Pendente (com ações de Aprovar e Recusar)
-  Widget _buildPendingUserCard({
-    required String name,
-    required String email,
-    required String id,
-    required String role,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
+  Widget _buildMemberCard(Map<String, dynamic> member) {
+    final status = member['estado'] as String;
+    final role = member['papel'] as String;
+    final pending = status == 'pendente';
+    final blocked = status == 'bloqueado' || status == 'rejeitado';
+    final name = member['nome_completo'] as String? ?? 'Usuário';
+    final email = member['email'] as String? ?? 'E-mail indisponível';
+    final supportArea = member['area_atuacao'] as String?;
+    final initials = name
+        .split(' ')
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+
+    return Card(
+      color: AppColors.cardBackground,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: pending ? const Color(0xFFFFB59D) : AppColors.cardBorder,
         ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16.0),
-        child: Stack(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
-            // Faixa lateral esquerda de status (coral)
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              width: 4,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFB59D),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x80FFB59D),
-                      blurRadius: 10,
-                    ),
-                  ],
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: const Color(0xFF1E2023),
+                  child: Text(
+                    initials,
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(18.0),
-              child: Column(
-                children: [
-                  // Topo do card: Avatar, Nome, E-mail e Tag Pendente
-                  Row(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(width: 4),
-                      // Avatar
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E2023),
-                          borderRadius: BorderRadius.circular(14.0),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 26,
-                            color: AppColors.textGray,
-                          ),
-                        ),
+                      Text(
+                        name,
+                        style: AppTextStyles.screenTitle.copyWith(fontSize: 16),
                       ),
-                      const SizedBox(width: 14),
-
-                      // Nome e E-mail
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: AppTextStyles.screenTitle.copyWith(
-                                fontSize: 17,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              email,
-                              style: AppTextStyles.screenSubtitle,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Tag Pendente e ID
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10.0,
-                              vertical: 4.0,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x1AFFB59D),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: const Color(0x33FFB59D),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.circle,
-                                  size: 6,
-                                  color: Color(0xFFFFB59D),
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'PENDENTE',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFFFFB59D),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'ID: $id',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontFamily: 'monospace',
-                              color: Color(0x80C2C6D8),
-                            ),
-                          ),
-                        ],
-                      ),
+                      Text(email, style: AppTextStyles.screenSubtitle),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Divisor sutil
-                  Divider(color: Colors.white.withValues(alpha: 0.06), height: 1),
-                  const SizedBox(height: 14),
-
-                  // Rodapé do card: Tag de função + Botões Recusar e Aprovar
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10.0,
-                          vertical: 4.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E2023),
-                          borderRadius: BorderRadius.circular(6.0),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                        child: Text(
-                          role,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textWhite,
-                          ),
-                        ),
-                      ),
-
-                      // Botões de Ação
-                      Row(
-                        children: [
-                          // Botão Recusar
-                          InkWell(
-                            onTap: () {},
-                            borderRadius: BorderRadius.circular(8.0),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14.0,
-                                vertical: 8.0,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8.0),
-                                border: Border.all(
-                                  color: const Color(0x4DFFB4AB),
-                                ),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.close_rounded,
-                                    size: 16,
-                                    color: Color(0xFFFFB4AB),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Recusar',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFFFFB4AB),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-
-                          // Botão Aprovar
-                          InkWell(
-                            onTap: () {},
-                            borderRadius: BorderRadius.circular(8.0),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16.0,
-                                vertical: 8.0,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryButton,
-                                borderRadius: BorderRadius.circular(8.0),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primaryButton
-                                        .withValues(alpha: 0.3),
-                                    blurRadius: 10,
-                                  ),
-                                ],
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.check_rounded,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Aprovar',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Card de Usuário Geral (Admin, Técnico, Bloqueado)
-  Widget _buildUserCard({
-    required String name,
-    required String email,
-    required String role,
-    required String status,
-    required Color accentColor,
-    required Color roleBgColor,
-    required Color roleTextColor,
-    required Color statusColor,
-    required String initials,
-    bool isBlocked = false,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16.0),
-        child: Stack(
-          children: [
-            // Faixa lateral esquerda
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              width: 4,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.5),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const SizedBox(width: 4),
-                      // Avatar
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E2023),
-                          borderRadius: BorderRadius.circular(12.0),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            initials,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: isBlocked ? AppColors.textGray : Colors.white,
-                            ),
-                          ),
-                        ),
+                if (!pending)
+                  PopupMenuButton<String>(
+                    tooltip: 'Gerenciar acesso',
+                    onSelected: (value) {
+                      if (value == 'papel') {
+                        _chooseRole(member);
+                      } else if (value == 'area') {
+                        _chooseArea(member);
+                      } else {
+                        _review(
+                          member,
+                          status: value,
+                          role: role,
+                          supportArea: supportArea,
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'papel',
+                        child: Text('Alterar tipo de acesso'),
                       ),
-                      const SizedBox(width: 14),
-
-                      // Informações
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: AppTextStyles.screenTitle.copyWith(
-                                fontSize: 16,
-                                decoration: isBlocked
-                                    ? TextDecoration.lineThrough
-                                    : TextDecoration.none,
-                                color: isBlocked
-                                    ? AppColors.textGray
-                                    : AppColors.textWhite,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              email,
-                              style: AppTextStyles.screenSubtitle,
-                            ),
-                          ],
+                      if (role == 'tecnico')
+                        const PopupMenuItem(
+                          value: 'area',
+                          child: Text('Alterar área de atuação'),
                         ),
-                      ),
-
-                      // Menu de Opções
-                      IconButton(
-                        onPressed: () {},
-                        icon: const Icon(
-                          Icons.more_vert_rounded,
-                          size: 20,
-                          color: AppColors.textGray,
+                      PopupMenuItem(
+                        value: blocked ? 'ativo' : 'bloqueado',
+                        child: Text(
+                          blocked ? 'Reativar usuário' : 'Bloquear usuário',
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Divider(color: Colors.white.withValues(alpha: 0.06), height: 1),
-                  const SizedBox(height: 10),
-
-                  // Tags inferiores (Função e Status)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10.0,
-                          vertical: 4.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: roleBgColor,
-                          borderRadius: BorderRadius.circular(6.0),
-                          border: Border.all(
-                            color: roleTextColor.withValues(alpha: 0.3),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                _badge(_roleLabel(role), AppColors.brandTitle),
+                if (role == 'tecnico')
+                  _badge(
+                    SupportAreas.label(supportArea),
+                    const Color(0xFF74D7FF),
+                  ),
+                _badge(
+                  _statusLabel(status),
+                  blocked ? const Color(0xFFFFB4AB) : const Color(0xFFC3F400),
+                ),
+              ],
+            ),
+            if (pending) ...[
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () => _review(
+                            member,
+                            status: 'rejeitado',
+                            role: role,
+                            supportArea: supportArea,
                           ),
-                        ),
-                        child: Text(
-                          role,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: roleTextColor,
-                          ),
-                        ),
-                      ),
-
-                      // Status
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            size: 6,
-                            color: statusColor,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            status.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
-                              color: statusColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    child: const Text('RECUSAR'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: isSubmitting ? null : () => _approve(member),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('APROVAR'),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Alterar tipo antes de aprovar',
+                    onPressed: isSubmitting ? null : () => _chooseRole(member),
+                    icon: const Icon(Icons.manage_accounts_outlined),
                   ),
                 ],
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _badge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  String _roleLabel(String role) => switch (role) {
+    'super_admin' => 'Super-admin',
+    'tecnico' => 'Técnico',
+    _ => 'Requerente',
+  };
+
+  String _statusLabel(String status) => switch (status) {
+    'ativo' => 'Ativo',
+    'bloqueado' => 'Bloqueado',
+    'rejeitado' => 'Rejeitado',
+    _ => 'Pendente',
+  };
 }

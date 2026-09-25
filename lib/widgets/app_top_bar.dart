@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_text_styles.dart';
 
 /// Barra superior compartilhada do OnSupport (TopAppBar).
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
-  final VoidCallback? onNotificationTap;
-
-  const AppTopBar({
-    super.key,
-    this.onNotificationTap,
-  });
+  const AppTopBar({super.key});
 
   @override
   Size get preferredSize => const Size.fromHeight(64.0);
@@ -38,7 +34,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       child: SafeArea(
         bottom: false,
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             // Logo com avatar tecnológico
             Row(
@@ -53,16 +48,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                       width: 1.0,
                     ),
                     gradient: const RadialGradient(
-                      colors: [
-                        Color(0xFF0066FF),
-                        Color(0xFF001849),
-                      ],
+                      colors: [Color(0xFF0066FF), Color(0xFF001849)],
                     ),
                     boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x4D0066FF),
-                        blurRadius: 8,
-                      ),
+                      BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
                     ],
                   ),
                   child: const Center(
@@ -76,44 +65,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 const SizedBox(width: 10),
                 Text(
                   'OnSupport',
-                  style: AppTextStyles.brandLogo.copyWith(
-                    fontSize: 20,
-                  ),
+                  style: AppTextStyles.brandLogo.copyWith(fontSize: 20),
                 ),
               ],
-            ),
-
-            // Botão de Notificações com badge de alerta
-            IconButton(
-              onPressed: onNotificationTap,
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(
-                    Icons.notifications_none_rounded,
-                    color: AppColors.textLabel,
-                    size: 24,
-                  ),
-                  Positioned(
-                    top: 1,
-                    right: 1,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFFFB4AB),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x99FFB4AB),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),

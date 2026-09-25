@@ -1,37 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../../core/backend/backend_config.dart';
+import '../../core/backend/onsupport_repository.dart';
+
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/constants/support_areas.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../../widgets/app_text_field.dart';
 import '../login/login_screen.dart';
 import '../tickets/tickets_screen.dart';
+import '../company/company_settings_screen.dart';
 
 /// Tela de Perfil e Ajuste de Cadastro do Usuário do OnSupport.
 class ProfileScreen extends StatefulWidget {
   final bool isAdmin;
+  final bool canAccessQueue;
 
   const ProfileScreen({
     super.key,
     this.isAdmin = false,
+    this.canAccessQueue = false,
   });
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  final TextEditingController _nameController =
-      TextEditingController(text: 'Marina Costa');
-  final TextEditingController _emailController =
-      TextEditingController(text: 'marina.costa@onsupport.com');
-  final TextEditingController _phoneController =
-      TextEditingController(text: '+55 (11) 98765-4321');
+class _ProfileScreenState extends State<ProfileScreen>
+    with BackendAction<ProfileScreen> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
   bool _pushNotifications = true;
   bool _systemEmails = false;
   bool _isSaving = false;
+  bool _isLoading = BackendConfig.isConfigured;
+  String? _loadError;
+  Map<String, dynamic>? _profile;
   late int _currentNavIndex;
 
   @override
@@ -39,6 +51,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     // 3 = Perfil no AppBottomNavBar
     _currentNavIndex = 3;
+    if (BackendConfig.isConfigured) {
+      _loadProfile();
+    } else {
+      _loadError = 'Configure o Supabase para carregar o perfil.';
+    }
   }
 
   @override
@@ -49,31 +66,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  void _handleSave() async {
-    setState(() => _isSaving = true);
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (mounted) {
-      setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(
-            children: [
-              Icon(Icons.check_circle_rounded,
-                  color: AppColors.primaryButton, size: 20),
-              SizedBox(width: 8),
-              Text('Alterações salvas com sucesso!'),
-            ],
-          ),
-          backgroundColor: AppColors.cardBackground,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8.0),
-            side: const BorderSide(color: AppColors.cardBorder),
-          ),
-        ),
-      );
+  Future<void> _loadProfile() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final profile = await OnSupportRepository(Supabase.instance.client)
+          .currentProfile();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _nameController.text = profile['nome_completo'] as String? ?? '';
+        _emailController.text =
+            profile['email'] as String? ??
+            Supabase.instance.client.auth.currentUser?.email ??
+            '';
+        _phoneController.text = profile['telefone'] as String? ?? '';
+        _pushNotifications = profile['receber_push'] as bool? ?? true;
+        _systemEmails = profile['receber_emails'] as bool? ?? false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = 'Não foi possível carregar o perfil.');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _handleSave() async {
+    if (_nameController.text.trim().length < 2) {
+      showBackendMessage('Informe seu nome completo.');
+      return;
+    }
+    setState(() => _isSaving = true);
+    await runBackendAction((repository) async {
+      final profile = await repository.updateProfile(
+        fullName: _nameController.text,
+        phone: _phoneController.text,
+        pushNotifications: _pushNotifications,
+        systemEmails: _systemEmails,
+      );
+      if (!mounted) return;
+      setState(() => _profile = {...?_profile, ...profile});
+      showBackendSuccess('Configurações do perfil atualizadas.');
+    });
+    if (mounted) setState(() => _isSaving = false);
   }
 
   void _showChangePasswordDialog() {
@@ -132,17 +171,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded,
-                              color: AppColors.textGray, size: 20),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.textGray,
+                            size: 20,
+                          ),
                           onPressed: () => Navigator.pop(dialogContext),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      'Senha Atual',
-                      style: AppTextStyles.fieldLabel,
-                    ),
+                    Text('Senha Atual', style: AppTextStyles.fieldLabel),
                     const SizedBox(height: 6),
                     AppTextField(
                       controller: oldPasswordController,
@@ -162,10 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      'Nova Senha',
-                      style: AppTextStyles.fieldLabel,
-                    ),
+                    Text('Nova Senha', style: AppTextStyles.fieldLabel),
                     const SizedBox(height: 6),
                     AppTextField(
                       controller: newPasswordController,
@@ -204,7 +240,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         onPressed: () {
                           setDialogState(
-                              () => obscureConfirm = !obscureConfirm);
+                            () => obscureConfirm = !obscureConfirm,
+                          );
                         },
                       ),
                     ),
@@ -224,20 +261,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(dialogContext);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Senha alterada com sucesso!'),
-                                backgroundColor: AppColors.cardBackground,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8.0),
-                                  side: const BorderSide(
-                                      color: AppColors.cardBorder),
-                                ),
-                              ),
-                            );
+                          onPressed: () async {
+                            final currentPassword = oldPasswordController.text;
+                            final newPassword = newPasswordController.text;
+                            if (newPassword.length < 8 ||
+                                newPassword != confirmPasswordController.text) {
+                              showBackendMessage(
+                                'A nova senha deve ter 8 caracteres e coincidir com a confirmação.',
+                              );
+                              return;
+                            }
+                            await runBackendAction((repository) async {
+                              await repository.changePassword(
+                                currentPassword: currentPassword,
+                                newPassword: newPassword,
+                              );
+                              if (!dialogContext.mounted) return;
+                              Navigator.pop(dialogContext);
+                              showBackendSuccess(
+                                'Senha atualizada com sucesso.',
+                              );
+                            });
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryButton,
@@ -246,7 +290,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               borderRadius: BorderRadius.circular(6.0),
                             ),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                           ),
                           child: Text(
                             'Atualizar Senha',
@@ -293,10 +339,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         content: Text(
           'Tem certeza de que deseja encerrar sua sessão no OnSupport?',
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            color: AppColors.textGray,
-          ),
+          style: GoogleFonts.inter(fontSize: 14, color: AppColors.textGray),
         ),
         actions: [
           TextButton(
@@ -312,11 +355,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-                (route) => false,
-              );
+              runBackendAction((repository) async {
+                await repository.signOut();
+                if (!mounted) return;
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
+                  (route) => false,
+                );
+              });
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0x33FFB4AB),
@@ -337,6 +384,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  String get _roleLabel => switch (_profile?['papel']) {
+    'super_admin' => 'Super-admin',
+    'tecnico' => 'Técnico de Suporte',
+    _ => 'Requerente',
+  };
+
+  String? get _supportArea => _profile?['area_atuacao'] as String?;
+
+  String get _shortId {
+    final id = _profile?['id'] as String?;
+    return id == null ? '--------' : id.substring(0, 8).toUpperCase();
+  }
+
+  String get _initials {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) return '?';
+    return name
+        .split(' ')
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
@@ -347,19 +418,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _currentNavIndex,
         showCompanyTab: widget.isAdmin,
+        showQueueTab: widget.canAccessQueue,
         onTap: (index) {
-          setState(() => _currentNavIndex = index);
-          if (index == 0 && Navigator.canPop(context)) {
-            Navigator.pop(context);
+          if (index == _currentNavIndex) return;
+          if (index == 0) {
+            Navigator.popUntil(context, (route) => route.isFirst);
           } else if (index == 1) {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => TicketsScreen(isAdmin: widget.isAdmin),
+                builder: (context) => TicketsScreen(
+                  isAdmin: widget.isAdmin,
+                  canAccessQueue: widget.canAccessQueue,
+                ),
               ),
-            ).then((_) {
-              if (mounted) setState(() => _currentNavIndex = 3);
-            });
+            );
+          } else if (index == 2 && widget.canAccessQueue) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => TicketsScreen(
+                  isAdmin: widget.isAdmin,
+                  canAccessQueue: true,
+                  queueMode: true,
+                ),
+              ),
+            );
+          } else if (index == 4 && widget.isAdmin) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CompanySettingsScreen()),
+            );
           }
         },
       ),
@@ -377,6 +466,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_isLoading) ...[
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 20),
+                  ],
+                  if (_loadError != null) ...[
+                    Text(_loadError!, style: AppTextStyles.screenSubtitle),
+                    TextButton(
+                      onPressed: BackendConfig.isConfigured
+                          ? _loadProfile
+                          : null,
+                      child: const Text('TENTAR NOVAMENTE'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   // 1. Seção de Cabeçalho do Perfil (Avatar + Nome + Badges)
                   _buildProfileHeader(),
                   const SizedBox(height: 32),
@@ -387,10 +490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Coluna Esquerda: Informações Pessoais
-                        Expanded(
-                          flex: 7,
-                          child: _buildPersonalInfoCard(),
-                        ),
+                        Expanded(flex: 7, child: _buildPersonalInfoCard()),
                         const SizedBox(width: 24),
                         // Coluna Direita: Segurança & Preferências
                         Expanded(
@@ -445,23 +545,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           letterSpacing: -0.3,
         ),
       ),
-      actions: [
-        IconButton(
-          onPressed: () {},
-          icon: const Icon(
-            Icons.settings_outlined,
-            color: AppColors.textLabel,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 8),
-      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: const Color(0x1AFFFFFF),
-          height: 1.0,
-        ),
+        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
       ),
     );
   }
@@ -476,10 +562,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           height: 120,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24.0),
-            border: Border.all(
-              color: AppColors.primaryButton,
-              width: 2.0,
-            ),
+            border: Border.all(color: AppColors.primaryButton, width: 2.0),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x4D0066FF),
@@ -488,23 +571,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22.0),
-            child: Image.network(
-              'https://lh3.googleusercontent.com/aida-public/AB6AXuAuC69DOkRIK-DFOpCPNmf_oxVHybnz8Z59t73ttF5MjEiQ8ZNrZrVQ0tvN8JR_hgdMUAU6KOdBBPkhd1LAh5pYxDjaS4pHAkJ58UW0YADIUQ7jzZWAPpX4W-GAR6l56iUfPsU4nPS0DWPyxcuo1ixxmaGjAiA_NIUCy1xXRDxtdeMJRTMEuQ2ebXYxFqrh8t_E8cC31sPG-eCnIzKesYkiPeeGGsjT7jim5xreQ0dDEmjCYbPH_nOdcA',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: AppColors.surfaceContainer,
-                  child: const Center(
-                    child: Icon(
-                      Icons.person_rounded,
-                      size: 54,
-                      color: AppColors.brandTitle,
-                    ),
-                  ),
-                );
-              },
+          child: Container(
+            alignment: Alignment.center,
+            color: AppColors.surfaceContainer,
+            child: Text(
+              _initials,
+              style: GoogleFonts.sora(
+                fontSize: 36,
+                fontWeight: FontWeight.w700,
+                color: AppColors.brandTitle,
+              ),
             ),
           ),
         ),
@@ -512,7 +588,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         // Nome do Usuário
         Text(
-          'Marina Costa',
+          _nameController.text.isEmpty
+              ? 'Carregando perfil...'
+              : _nameController.text,
           style: GoogleFonts.sora(
             fontSize: 24,
             fontWeight: FontWeight.w700,
@@ -522,25 +600,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 10),
 
         // Badges: Papel e ID
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
           children: [
             // Badge de Role (com glow verde/lima fluorescente)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 5.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 5.0,
+              ),
               decoration: BoxDecoration(
                 color: const Color(0x26C3F400),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0x66C3F400),
-                  width: 1.0,
-                ),
+                border: Border.all(color: const Color(0x66C3F400), width: 1.0),
                 boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x26C3F400),
-                    blurRadius: 8,
-                  ),
+                  BoxShadow(color: Color(0x26C3F400), blurRadius: 8),
                 ],
               ),
               child: Row(
@@ -553,7 +629,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    widget.isAdmin ? 'Administradora' : 'Técnica de Suporte',
+                    _roleLabel,
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -563,22 +639,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            if (_profile?['papel'] == 'tecnico')
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 5.0,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x2674D7FF),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0x6674D7FF),
+                    width: 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.category_outlined,
+                      size: 14,
+                      color: Color(0xFF74D7FF),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      SupportAreas.label(_supportArea),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF74D7FF),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
             // Badge de ID
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 5.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 5.0,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: AppColors.cardBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.cardBorder, width: 1.0),
               ),
               child: Text(
-                'ID: OP-4921',
+                'ID: $_shortId',
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -599,10 +707,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x40000000),
@@ -672,6 +777,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 6),
           AppTextField(
             controller: _emailController,
+            readOnly: true,
             keyboardType: TextInputType.emailAddress,
             placeholder: 'usuario@empresa.com',
             prefixIcon: const Icon(
@@ -735,7 +841,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       )
                     : Text(
-                        'Salvar Alterações',
+                        'Salvar Perfil e Preferências',
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -757,10 +863,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x40000000),
@@ -803,10 +906,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: BoxDecoration(
                 color: AppColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(10.0),
-                border: Border.all(
-                  color: AppColors.inputBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.inputBorder, width: 1.0),
               ),
               child: Row(
                 children: [
@@ -838,7 +938,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Última alteração há 30 dias',
+                          'Use sua senha atual para definir uma nova',
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppColors.textGray,
@@ -868,10 +968,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x40000000),
@@ -1011,15 +1108,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: _showLogoutConfirmation,
           borderRadius: BorderRadius.circular(12.0),
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 28.0, vertical: 14.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28.0,
+              vertical: 14.0,
+            ),
             decoration: BoxDecoration(
               color: const Color(0x1AFFB4AB),
               borderRadius: BorderRadius.circular(12.0),
-              border: Border.all(
-                color: const Color(0x4DFFB4AB),
-                width: 1.0,
-              ),
+              border: Border.all(color: const Color(0x4DFFB4AB), width: 1.0),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

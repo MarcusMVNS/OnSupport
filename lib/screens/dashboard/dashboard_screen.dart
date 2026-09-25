@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
@@ -10,11 +11,7 @@ import '../tickets/tickets_screen.dart';
 import '../tickets/ai_chat_ticket_screen.dart';
 
 /// Tipo de papel do usuário no sistema.
-enum UserRole {
-  requester,
-  technician,
-  admin,
-}
+enum UserRole { requester, technician, admin }
 
 /// Tela de Dashboard Principal do OnSupport.
 class DashboardScreen extends StatefulWidget {
@@ -44,6 +41,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MaterialPageRoute(
           builder: (context) => TicketsScreen(
             isAdmin: widget.userRole == UserRole.admin,
+            canAccessQueue: widget.userRole != UserRole.requester,
           ),
         ),
       ).then((_) {
@@ -53,6 +51,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           });
         }
       });
+    } else if (index == 2 && widget.userRole != UserRole.requester) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => TicketsScreen(
+            isAdmin: widget.userRole == UserRole.admin,
+            canAccessQueue: true,
+            queueMode: true,
+          ),
+        ),
+      ).then((_) {
+        if (mounted) setState(() => _currentNavIndex = 0);
+      });
     } else if (index == 3) {
       // Navegar para a tela de Perfil
       Navigator.push(
@@ -60,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MaterialPageRoute(
           builder: (context) => ProfileScreen(
             isAdmin: widget.userRole == UserRole.admin,
+            canAccessQueue: widget.userRole != UserRole.requester,
           ),
         ),
       ).then((_) {
@@ -73,9 +85,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Navegar para Configurações da Empresa (Admin)
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (context) => const CompanySettingsScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const CompanySettingsScreen()),
       ).then((_) {
         if (mounted) {
           setState(() {
@@ -100,6 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _currentNavIndex,
         showCompanyTab: widget.userRole == UserRole.admin,
+        showQueueTab: widget.userRole != UserRole.requester,
         onTap: _handleNavTap,
       ),
       body: SafeArea(
@@ -158,16 +169,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 width: 1.0,
               ),
               gradient: const RadialGradient(
-                colors: [
-                  Color(0xFF0066FF),
-                  Color(0xFF001849),
-                ],
+                colors: [Color(0xFF0066FF), Color(0xFF001849)],
               ),
               boxShadow: const [
-                BoxShadow(
-                  color: Color(0x4D0066FF),
-                  blurRadius: 8,
-                ),
+                BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
               ],
             ),
             child: const Center(
@@ -181,59 +186,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: AppTextStyles.brandLogo.copyWith(
-              fontSize: 22,
-            ),
+            style: AppTextStyles.brandLogo.copyWith(fontSize: 22),
           ),
         ],
       ),
-      actions: [
-        // Avatar do Usuário (clicável para ir ao Perfil)
-        GestureDetector(
-          onTap: () => _handleNavTap(3),
-          child: Container(
-            margin: const EdgeInsets.only(right: 16.0),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.primaryButton.withValues(alpha: 0.6),
-                width: 1.5,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x330066FF),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18.0),
-              child: Image.network(
-                'https://lh3.googleusercontent.com/aida-public/AB6AXuB6HVvlEGcMJpOot0ZRJWPnduxFBuzlXnQWDO2dbiWML_h4iRHmdia7uB_UuxERXdhBmo0yVKJfJLs9i9FwwEQi3wbUmbiJfHfUjpAnvrMCpu0nFr1XXWIUy2p5PSgnOA_NbjbK2jU13RC-bpiNCmvMHPHYd1gvsAZbgWGa5QiFv6QPzwZLzFtxvOCQlkM6aXh6yLMhV6BwSbQK5XGpRYoBDvj5-S-Ro2804lQNyC21Oxw3P9h9ktSjPA',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: AppColors.surfaceContainer,
-                    child: const Icon(
-                      Icons.person_rounded,
-                      size: 20,
-                      color: AppColors.brandTitle,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: const Color(0x1AFFFFFF),
-          height: 1.0,
-        ),
+        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
       ),
     );
   }
@@ -277,6 +236,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             MaterialPageRoute(
               builder: (context) => AiChatTicketScreen(
                 isAdmin: widget.userRole == UserRole.admin,
+                canAccessQueue: widget.userRole != UserRole.requester,
               ),
             ),
           );
@@ -287,10 +247,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16.0),
             gradient: const LinearGradient(
-              colors: [
-                Color(0xFF0066FF),
-                Color(0xFF0054D6),
-              ],
+              colors: [Color(0xFF0066FF), Color(0xFF0054D6)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -366,19 +323,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return Row(
         children: [
           // Card 1: Abertos
-          Expanded(
-            child: _buildCardAbertos(),
-          ),
+          Expanded(child: _buildCardAbertos()),
           const SizedBox(width: 16),
           // Card 2: Em Atendimento
-          Expanded(
-            child: _buildCardAtivo(),
-          ),
+          Expanded(child: _buildCardAtivo()),
           const SizedBox(width: 16),
           // Card 3: Resolvidos
-          Expanded(
-            child: _buildCardResolvidos(),
-          ),
+          Expanded(child: _buildCardResolvidos()),
         ],
       );
     }
@@ -408,10 +359,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -496,10 +444,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -532,10 +477,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   shape: BoxShape.circle,
                   color: Color(0xFFFFB4AB),
                   boxShadow: [
-                    BoxShadow(
-                      color: Color(0x99FFB4AB),
-                      blurRadius: 6,
-                    ),
+                    BoxShadow(color: Color(0x99FFB4AB), blurRadius: 6),
                   ],
                 ),
               ),
@@ -577,10 +519,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -647,10 +586,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -681,6 +617,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     MaterialPageRoute(
                       builder: (context) => TicketsScreen(
                         isAdmin: widget.userRole == UserRole.admin,
+                        canAccessQueue: widget.userRole != UserRole.requester,
                       ),
                     ),
                   );
@@ -761,8 +698,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     color: isResolved
                         ? AppColors.textWhite.withValues(alpha: 0.7)
                         : AppColors.textWhite,
-                    decoration:
-                        isResolved ? TextDecoration.lineThrough : null,
+                    decoration: isResolved ? TextDecoration.lineThrough : null,
                     decorationColor: Colors.white24,
                   ),
                 ),
@@ -779,11 +715,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(
-                  statusIcon,
-                  size: 16,
-                  color: iconColor,
-                ),
+                Icon(statusIcon, size: 16, color: iconColor),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

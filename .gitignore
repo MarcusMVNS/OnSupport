@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local backend configuration
+config/supabase.json
+supabase/.temp/
+supabase/functions/.env
+.env
+.env.*
+!.env.example

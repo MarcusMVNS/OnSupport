@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_text_styles.dart';
 
@@ -13,6 +14,7 @@ class AppTextField extends StatefulWidget {
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
+  final bool readOnly;
 
   const AppTextField({
     super.key,
@@ -25,6 +27,7 @@ class AppTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.onChanged,
     this.focusNode,
+    this.readOnly = false,
   });
 
   @override
@@ -66,7 +69,9 @@ class _AppTextFieldState extends State<AppTextField> {
         color: AppColors.inputBackground,
         borderRadius: BorderRadius.circular(6.0),
         border: Border.all(
-          color: _isFocused ? AppColors.inputBorderFocused : AppColors.inputBorder,
+          color: _isFocused
+              ? AppColors.inputBorderFocused
+              : AppColors.inputBorder,
           width: 1.0,
         ),
         boxShadow: _isFocused
@@ -86,6 +91,7 @@ class _AppTextFieldState extends State<AppTextField> {
         keyboardType: widget.keyboardType,
         textCapitalization: widget.textCapitalization,
         onChanged: widget.onChanged,
+        readOnly: widget.readOnly,
         style: AppTextStyles.inputText,
         cursorColor: AppColors.inputBorderFocused,
         decoration: InputDecoration(

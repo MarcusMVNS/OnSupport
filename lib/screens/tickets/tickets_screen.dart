@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/backend/backend_config.dart';
+import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/constants/support_areas.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../profile/profile_screen.dart';
 import '../company/company_settings_screen.dart';
@@ -10,18 +15,14 @@ import 'ai_chat_ticket_screen.dart';
 import 'ticket_detail_screen.dart';
 
 /// Status possíveis para um chamado.
-enum TicketStatus {
-  inAnalysis,
-  open,
-  inProgress,
-  resolved,
-}
+enum TicketStatus { inAnalysis, open, inProgress, resolved }
 
 /// Modelo de dados representativo de um Chamado.
 class TicketItem {
   final String id;
   final String title;
   final String description;
+  final String category;
   final TicketStatus status;
   final String timeText;
   final bool isCriticalSla;
@@ -30,19 +31,26 @@ class TicketItem {
     required this.id,
     required this.title,
     required this.description,
+    required this.category,
     required this.status,
     required this.timeText,
     this.isCriticalSla = false,
   });
+
+  String get displayId => '#${id.substring(0, 8).toUpperCase()}';
 }
 
 /// Tela de Gestão e Criação de Chamados (Tickets) do OnSupport.
 class TicketsScreen extends StatefulWidget {
   final bool isAdmin;
+  final bool canAccessQueue;
+  final bool queueMode;
 
   const TicketsScreen({
     super.key,
     this.isAdmin = false,
+    this.canAccessQueue = false,
+    this.queueMode = false,
   });
 
   @override
@@ -50,78 +58,127 @@ class TicketsScreen extends StatefulWidget {
 }
 
 class _TicketsScreenState extends State<TicketsScreen> {
-  int _currentNavIndex = 1; // Aba "Tickets"
+  int get _currentNavIndex => widget.queueMode ? 2 : 1;
   int _selectedTab = 0; // 0 = Ativos, 1 = Resolvidos
 
-  late List<TicketItem> _tickets;
+  List<TicketItem> _tickets = [];
+  bool _loading = BackendConfig.isConfigured;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
-    _tickets = [
-      TicketItem(
-        id: '#TK-8892',
-        title: 'Meu computador não liga',
-        description:
-            'O equipamento não apresenta sinal de energia mesmo conectado à tomada.',
-        status: TicketStatus.inAnalysis,
-        timeText: 'Atualizado há 15m',
+    if (BackendConfig.isConfigured) {
+      _loadTickets();
+    } else {
+      _loadError = 'Configure o Supabase para carregar os chamados.';
+    }
+  }
+
+  OnSupportRepository get _repository =>
+      OnSupportRepository(Supabase.instance.client);
+
+  Future<void> _loadTickets() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final rows = widget.queueMode
+          ? await _repository.listQueue()
+          : await _repository.listOwnTickets();
+      if (mounted) {
+        setState(() => _tickets = rows.map(_ticketFromRow).toList());
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = 'Não foi possível carregar os chamados.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  TicketItem _ticketFromRow(Map<String, dynamic> row) {
+    final createdAt = DateTime.tryParse(row['criado_em'] as String? ?? '');
+    return TicketItem(
+      id: row['id'] as String,
+      title: row['titulo'] as String,
+      description: row['descricao'] as String,
+      category: row['categoria'] as String? ?? 'outro_ti',
+      status: switch (row['estado']) {
+        'em_analise' => TicketStatus.inAnalysis,
+        'em_andamento' => TicketStatus.inProgress,
+        'resolvido' => TicketStatus.resolved,
+        _ => TicketStatus.open,
+      },
+      timeText: _relativeTime(createdAt),
+    );
+  }
+
+  String _relativeTime(DateTime? date) {
+    if (date == null) return 'Agora';
+    final difference = DateTime.now().difference(date.toLocal());
+    if (difference.inMinutes < 1) return 'Agora';
+    if (difference.inHours < 1) return 'Há ${difference.inMinutes} min';
+    if (difference.inDays < 1) return 'Há ${difference.inHours} h';
+    return 'Há ${difference.inDays} d';
+  }
+
+  Future<void> _openAiTriage() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiChatTicketScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
+        ),
       ),
-      TicketItem(
-        id: '#TK-8901',
-        title: 'Erro ao emitir Nota Fiscal',
-        description:
-            'O sistema ERP está retornando um erro de comunicação com a SEFAZ ao tentar finalizar a venda.',
-        status: TicketStatus.open,
-        timeText: 'SLA Crítico',
-        isCriticalSla: true,
-      ),
-      TicketItem(
-        id: '#TK-8875',
-        title: 'Lentidão no Sistema ERP',
-        description:
-            'O carregamento das telas de estoque está demorando muito mais que o normal hoje.',
-        status: TicketStatus.inProgress,
-        timeText: 'Atualizado há 2h',
-      ),
-      TicketItem(
-        id: '#TK-8850',
-        title: 'Mouse parou de funcionar',
-        description:
-            'O periférico não responde, já testei em outras portas USB e o problema persiste.',
-        status: TicketStatus.resolved,
-        timeText: 'Fechado ontem',
-      ),
-    ];
+    );
+    if (mounted) await _loadTickets();
   }
 
   void _handleNavTap(int index) {
     if (index == _currentNavIndex) return;
 
     if (index == 0) {
-      if (Navigator.canPop(context)) {
-        Navigator.pop(context);
-      }
+      Navigator.popUntil(context, (route) => route.isFirst);
+    } else if (index == 1) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TicketsScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: widget.canAccessQueue,
+          ),
+        ),
+      );
+    } else if (index == 2 && widget.canAccessQueue) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TicketsScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: true,
+            queueMode: true,
+          ),
+        ),
+      );
     } else if (index == 3) {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ProfileScreen(isAdmin: widget.isAdmin),
+          builder: (context) => ProfileScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: widget.canAccessQueue,
+          ),
         ),
-      ).then((_) {
-        if (mounted) setState(() => _currentNavIndex = 1);
-      });
+      );
     } else if (index == 4 && widget.isAdmin) {
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (context) => const CompanySettingsScreen(),
-        ),
-      ).then((_) {
-        if (mounted) setState(() => _currentNavIndex = 1);
-      });
-    } else {
-      setState(() => _currentNavIndex = index);
+        MaterialPageRoute(builder: (context) => const CompanySettingsScreen()),
+      );
     }
   }
 
@@ -133,8 +190,11 @@ class _TicketsScreenState extends State<TicketsScreen> {
           ticketId: ticket.id,
           ticketTitle: ticket.title,
           ticketDescription: ticket.description,
+          ticketCategory: ticket.category,
           isCritical: ticket.isCriticalSla,
           isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
+          openedFromQueue: widget.queueMode,
         ),
       ),
     );
@@ -145,7 +205,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     final isDesktop = MediaQuery.of(context).size.width > 768;
 
     // Filtra tickets conforme a aba selecionada
-    final filteredTickets = _selectedTab == 0
+    final filteredTickets = widget.queueMode || _selectedTab == 0
         ? _tickets.where((t) => t.status != TicketStatus.resolved).toList()
         : _tickets.where((t) => t.status == TicketStatus.resolved).toList();
 
@@ -155,21 +215,13 @@ class _TicketsScreenState extends State<TicketsScreen> {
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _currentNavIndex,
         showCompanyTab: widget.isAdmin,
+        showQueueTab: widget.canAccessQueue,
         onTap: _handleNavTap,
       ),
-      floatingActionButton: isDesktop
+      floatingActionButton: isDesktop || widget.queueMode
           ? null
           : FloatingActionButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => AiChatTicketScreen(
-                      isAdmin: widget.isAdmin,
-                    ),
-                  ),
-                );
-              },
+              onPressed: _openAiTriage,
               backgroundColor: AppColors.primaryButton,
               foregroundColor: Colors.white,
               elevation: 8,
@@ -195,11 +247,17 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   const SizedBox(height: 18),
 
                   // 2. Abas de Filtro (Ativos / Resolvidos)
-                  _buildFilterTabs(),
-                  const SizedBox(height: 20),
+                  if (!widget.queueMode) ...[
+                    _buildFilterTabs(),
+                    const SizedBox(height: 20),
+                  ],
 
                   // 3. Grid / Lista de Chamados
-                  if (filteredTickets.isEmpty)
+                  if (_loading)
+                    const Center(child: CircularProgressIndicator())
+                  else if (_loadError != null)
+                    _buildLoadError()
+                  else if (filteredTickets.isEmpty)
                     _buildEmptyState()
                   else if (isDesktop)
                     GridView.builder(
@@ -207,11 +265,11 @@ class _TicketsScreenState extends State<TicketsScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        mainAxisExtent: 220,
-                      ),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            mainAxisExtent: 220,
+                          ),
                       itemCount: filteredTickets.length,
                       itemBuilder: (context, index) {
                         return _buildTicketCard(filteredTickets[index]);
@@ -257,16 +315,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 width: 1.0,
               ),
               gradient: const RadialGradient(
-                colors: [
-                  Color(0xFF0066FF),
-                  Color(0xFF001849),
-                ],
+                colors: [Color(0xFF0066FF), Color(0xFF001849)],
               ),
               boxShadow: const [
-                BoxShadow(
-                  color: Color(0x4D0066FF),
-                  blurRadius: 8,
-                ),
+                BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
               ],
             ),
             child: const Center(
@@ -280,52 +332,13 @@ class _TicketsScreenState extends State<TicketsScreen> {
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: AppTextStyles.brandLogo.copyWith(
-              fontSize: 22,
-            ),
+            style: AppTextStyles.brandLogo.copyWith(fontSize: 22),
           ),
         ],
       ),
-      actions: [
-        GestureDetector(
-          onTap: () => _handleNavTap(3),
-          child: Container(
-            margin: const EdgeInsets.only(right: 16.0),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.primaryButton.withValues(alpha: 0.6),
-                width: 1.5,
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18.0),
-              child: Image.network(
-                'https://lh3.googleusercontent.com/aida-public/AB6AXuB6Rk3Jz7ALvXfqOeyuayqIHdPI-lEZRmSb-QzyPEsPFXevhfX06K3xaurudWuuiSBlP-C82knS1I8UI72HONOfb1XO20RS-wV1PQG_18mHnMh_fiXw14WsFUcKEFQEkA_TgdkxXFC1KGwgBAoovk958Wi7jFYWzAINj6e-r9-RbgEQbq-Y_v9zSzvdg4e0_QWrhFbfNmlC0mg-CikGB5PwJ63OMER1GDlQUZ66yJgA6P1FyYb1o1yEUA',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: AppColors.surfaceContainer,
-                    child: const Icon(
-                      Icons.person_rounded,
-                      size: 20,
-                      color: AppColors.brandTitle,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: const Color(0x1AFFFFFF),
-          height: 1.0,
-        ),
+        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
       ),
     );
   }
@@ -341,7 +354,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Tickets',
+                widget.queueMode ? 'Fila de Atendimento' : 'Tickets',
                 style: GoogleFonts.sora(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
@@ -351,7 +364,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Gerencie e acompanhe o status dos seus chamados.',
+                widget.queueMode
+                    ? 'Chamados da empresa aguardando análise e tratativa.'
+                    : 'Abra e acompanhe os chamados criados por você.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   color: AppColors.textGray,
@@ -360,18 +375,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
             ],
           ),
         ),
-        if (isDesktop)
+        if (isDesktop && !widget.queueMode)
           ElevatedButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AiChatTicketScreen(
-                    isAdmin: widget.isAdmin,
-                  ),
-                ),
-              );
-            },
+            onPressed: _openAiTriage,
             icon: const Icon(Icons.add_rounded, size: 18),
             label: Text(
               'Novo Chamado',
@@ -383,8 +389,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryButton,
               foregroundColor: Colors.white,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -410,8 +415,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
           GestureDetector(
             onTap: () => setState(() => _selectedTab = 0),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 10.0,
+              ),
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
@@ -426,8 +433,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 'Ativos',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  fontWeight:
-                      _selectedTab == 0 ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: _selectedTab == 0
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                   color: _selectedTab == 0
                       ? AppColors.brandTitle
                       : AppColors.textGray,
@@ -441,8 +449,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
           GestureDetector(
             onTap: () => setState(() => _selectedTab = 1),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 10.0,
+              ),
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
@@ -457,8 +467,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 'Resolvidos',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  fontWeight:
-                      _selectedTab == 1 ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: _selectedTab == 1
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                   color: _selectedTab == 1
                       ? AppColors.brandTitle
                       : AppColors.textGray,
@@ -479,8 +490,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
         indicatorColor = const Color(0xFFC3F400);
         break;
       case TicketStatus.open:
-        indicatorColor =
-            ticket.isCriticalSla ? AppColors.error : AppColors.primaryButton;
+        indicatorColor = ticket.isCriticalSla
+            ? AppColors.error
+            : AppColors.primaryButton;
         break;
       case TicketStatus.inProgress:
         indicatorColor = AppColors.primaryButton;
@@ -498,10 +510,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
         decoration: BoxDecoration(
           color: AppColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14.0),
-          border: Border.all(
-            color: AppColors.cardBorder,
-            width: 1.0,
-          ),
+          border: Border.all(color: AppColors.cardBorder, width: 1.0),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33000000),
@@ -520,150 +529,156 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 top: 0,
                 bottom: 0,
                 width: 3.0,
-                child: Container(
-                  color: indicatorColor,
-                ),
+                child: Container(color: indicatorColor),
               ),
               Padding(
                 padding: const EdgeInsets.all(18.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Header do Card: ID + Badge
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            ticket.id,
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textGray,
-                            ),
-                          ),
-                          _buildStatusBadge(ticket.status),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Título do Chamado
-                      Text(
-                        ticket.title,
-                        style: GoogleFonts.sora(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: isResolved
-                              ? AppColors.textWhite.withValues(alpha: 0.6)
-                              : AppColors.textWhite,
-                          decoration:
-                              isResolved ? TextDecoration.lineThrough : null,
-                          decorationColor: Colors.white38,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-
-                      // Descrição
-                      Text(
-                        ticket.description,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: AppColors.textGray,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-
-                  // Rodapé do Card: SLA / Tempo + Botão "Ver chamado"
-                  Container(
-                    padding: const EdgeInsets.only(top: 12.0),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: Color(0x0FFFFFFF),
-                          width: 1.0,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Header do Card: ID + Badge
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Icon(
-                              ticket.isCriticalSla
-                                  ? Icons.priority_high_rounded
-                                  : (isResolved
-                                      ? Icons.check_circle_rounded
-                                      : Icons.schedule_rounded),
-                              size: 15,
-                              color: ticket.isCriticalSla
-                                  ? AppColors.error
-                                  : (isResolved
-                                      ? const Color(0xFFC3F400)
-                                      : AppColors.textGray),
-                            ),
-                            const SizedBox(width: 5),
                             Text(
-                              ticket.timeText,
+                              ticket.displayId,
                               style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: ticket.isCriticalSla
-                                    ? AppColors.error
-                                    : (isResolved
-                                        ? const Color(0xFFC3F400)
-                                        : AppColors.textGray),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textGray,
                               ),
                             ),
+                            _buildStatusBadge(ticket.status),
                           ],
                         ),
-                        MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: ElevatedButton(
-                            onPressed: () => _showTicketDetails(ticket),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryButton,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12.0,
-                                vertical: 6.0,
-                              ),
-                              minimumSize: const Size(0, 30),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6.0),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: Text(
-                              'Ver chamado',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                        const SizedBox(height: 7),
+                        Text(
+                          SupportAreas.label(ticket.category).toUpperCase(),
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brandTitle,
+                            letterSpacing: 0.6,
                           ),
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Título do Chamado
+                        Text(
+                          ticket.title,
+                          style: GoogleFonts.sora(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isResolved
+                                ? AppColors.textWhite.withValues(alpha: 0.6)
+                                : AppColors.textWhite,
+                            decoration: isResolved
+                                ? TextDecoration.lineThrough
+                                : null,
+                            decorationColor: Colors.white38,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Descrição
+                        Text(
+                          ticket.description,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            height: 1.35,
+                            color: AppColors.textGray,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
-                  ),
-                ],
+
+                    // Rodapé do Card: SLA / Tempo + Botão "Ver chamado"
+                    Container(
+                      padding: const EdgeInsets.only(top: 12.0),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: Color(0x0FFFFFFF), width: 1.0),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                ticket.isCriticalSla
+                                    ? Icons.priority_high_rounded
+                                    : (isResolved
+                                          ? Icons.check_circle_rounded
+                                          : Icons.schedule_rounded),
+                                size: 15,
+                                color: ticket.isCriticalSla
+                                    ? AppColors.error
+                                    : (isResolved
+                                          ? const Color(0xFFC3F400)
+                                          : AppColors.textGray),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                ticket.timeText,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: ticket.isCriticalSla
+                                      ? AppColors.error
+                                      : (isResolved
+                                            ? const Color(0xFFC3F400)
+                                            : AppColors.textGray),
+                                ),
+                              ),
+                            ],
+                          ),
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: ElevatedButton(
+                              onPressed: () => _showTicketDetails(ticket),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryButton,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12.0,
+                                  vertical: 6.0,
+                                ),
+                                minimumSize: const Size(0, 30),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6.0),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: Text(
+                                'Ver chamado',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   /// Badge de Status com cor e ponto luminoso
   Widget _buildStatusBadge(TicketStatus status) {
@@ -713,10 +728,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             Container(
               width: 5,
               height: 5,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: text,
-              ),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: text),
             ),
             const SizedBox(width: 5),
           ],
@@ -728,6 +740,33 @@ class _TicketsScreenState extends State<TicketsScreen> {
               color: text,
               letterSpacing: 0.5,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadError() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            size: 42,
+            color: AppColors.textGray,
+          ),
+          const SizedBox(height: 12),
+          Text(_loadError!, style: AppTextStyles.screenSubtitle),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: BackendConfig.isConfigured ? _loadTickets : null,
+            child: const Text('TENTAR NOVAMENTE'),
           ),
         ],
       ),
@@ -757,10 +796,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             _selectedTab == 0
                 ? 'Nenhum chamado ativo no momento.'
                 : 'Nenhum chamado resolvido encontrado.',
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              color: AppColors.textGray,
-            ),
+            style: GoogleFonts.inter(fontSize: 14, color: AppColors.textGray),
           ),
         ],
       ),

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../core/backend/backend_action.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_button.dart';
-import '../pending_access/pending_access_screen.dart';
+import '../login/login_screen.dart';
+
+enum RegistrationUserType { requester, technician }
 
 /// Tela de Cadastro de Usuário (Criar conta do usuário) do OnSupport.
 class RegisterUserScreen extends StatefulWidget {
@@ -13,7 +17,46 @@ class RegisterUserScreen extends StatefulWidget {
   State<RegisterUserScreen> createState() => _RegisterUserScreenState();
 }
 
-class _RegisterUserScreenState extends State<RegisterUserScreen> {
+class _RegisterUserScreenState extends State<RegisterUserScreen>
+    with BackendAction<RegisterUserScreen> {
+  RegistrationUserType _selectedType = RegistrationUserType.requester;
+
+  void _selectType(RegistrationUserType type) =>
+      setState(() => _selectedType = type);
+
+  Future<void> _register() async {
+    if (_fullNameController.text.trim().length < 2 ||
+        !_emailController.text.contains('@') ||
+        _passwordController.text.length < 8 ||
+        _companyCodeController.text.trim().isEmpty) {
+      showBackendMessage(
+        'Preencha os dados e use senha com pelo menos 8 caracteres.',
+      );
+      return;
+    }
+    await runBackendAction((repository) async {
+      await repository.registerMember(
+        companyCode: _companyCodeController.text,
+        fullName: _fullNameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        requestedRole: _selectedType == RegistrationUserType.technician
+            ? 'tecnico'
+            : 'requerente',
+      );
+      await repository.signOut();
+      if (!mounted) return;
+      showBackendSuccess(
+        'Conta criada. Confirme seu e-mail; o acesso depende da aprovação do super-admin.',
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    });
+  }
+
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -37,17 +80,17 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 24.0,
+            ),
             child: Container(
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 420),
               decoration: BoxDecoration(
                 color: AppColors.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(
-                  color: AppColors.cardBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -103,7 +146,9 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primaryButton.withValues(alpha: 0.25),
+                                    color: AppColors.primaryButton.withValues(
+                                      alpha: 0.25,
+                                    ),
                                     blurRadius: 15,
                                     spreadRadius: 0,
                                   ),
@@ -136,6 +181,42 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 24),
+
+                          Text(
+                            'Tipo de usuário',
+                            style: AppTextStyles.fieldLabel,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildTypeOption(
+                                  type: RegistrationUserType.requester,
+                                  label: 'Requerente',
+                                  icon: Icons.person_outline_rounded,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _buildTypeOption(
+                                  type: RegistrationUserType.technician,
+                                  label: 'Técnico',
+                                  icon: Icons.engineering_outlined,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _selectedType == RegistrationUserType.technician
+                                ? 'O acesso como técnico depende da aprovação do super-admin.'
+                                : 'O requerente poderá abrir e acompanhar seus chamados.',
+                            style: AppTextStyles.screenSubtitle.copyWith(
+                              fontSize: 11,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 20),
 
                           // Campo: Nome Completo
                           Text(
@@ -173,10 +254,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
                           const SizedBox(height: 16),
 
                           // Campo: Senha
-                          Text(
-                            'Senha',
-                            style: AppTextStyles.fieldLabel,
-                          ),
+                          Text('Senha', style: AppTextStyles.fieldLabel),
                           const SizedBox(height: 6),
                           AppTextField(
                             placeholder: '••••••••',
@@ -224,16 +302,8 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
 
                           // Botão: CRIAR CONTA
                           AppPrimaryButton(
-                            label: 'CRIAR CONTA',
-                            onPressed: () {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const PendingAccessScreen(),
-                                ),
-                              );
-                            },
+                            label: isSubmitting ? 'CRIANDO...' : 'CRIAR CONTA',
+                            onPressed: isSubmitting ? null : _register,
                           ),
                           const SizedBox(height: 24),
 
@@ -262,10 +332,11 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
                                     children: [
                                       TextSpan(
                                         text: 'Voltar ao Login',
-                                        style: AppTextStyles.footerLabel.copyWith(
-                                          color: AppColors.brandTitle,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                        style: AppTextStyles.footerLabel
+                                            .copyWith(
+                                              color: AppColors.brandTitle,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -281,6 +352,57 @@ class _RegisterUserScreenState extends State<RegisterUserScreen> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypeOption({
+    required RegistrationUserType type,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _selectedType == type;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: isSubmitting ? null : () => _selectType(type),
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 76,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primaryButton.withValues(alpha: 0.18)
+                : const Color(0xFF1E2023),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? AppColors.primaryButton : AppColors.inputBorder,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 23,
+                color: selected ? AppColors.brandTitle : AppColors.textGray,
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                child: Text(
+                  label,
+                  style: AppTextStyles.fieldLabel.copyWith(
+                    color: selected ? AppColors.textWhite : AppColors.textGray,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

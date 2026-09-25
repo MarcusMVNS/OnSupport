@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/backend/backend_config.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/login/login_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await BackendConfig.load();
+  if (BackendConfig.isConfigured) {
+    await Supabase.initialize(
+      url: BackendConfig.url,
+      publishableKey: BackendConfig.publishableKey,
+    );
+  }
   runApp(const OnSupportApp());
 }
 

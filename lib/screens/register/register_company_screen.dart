@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/backend/backend_action.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_button.dart';
-import '../company/company_settings_screen.dart';
+import '../login/login_screen.dart';
 
 /// Tela de Cadastro de Empresa (Registrar Empresa e Super-Admin) do OnSupport.
 class RegisterCompanyScreen extends StatefulWidget {
@@ -14,7 +16,8 @@ class RegisterCompanyScreen extends StatefulWidget {
   State<RegisterCompanyScreen> createState() => _RegisterCompanyScreenState();
 }
 
-class _RegisterCompanyScreenState extends State<RegisterCompanyScreen> {
+class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
+    with BackendAction<RegisterCompanyScreen> {
   final TextEditingController _companyNameController = TextEditingController();
   final TextEditingController _corporateEmailController =
       TextEditingController();
@@ -25,6 +28,39 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen> {
 
   bool _obscurePassword = true;
   bool _agreeToTerms = false;
+
+  Future<void> _register() async {
+    if (!_agreeToTerms ||
+        _companyNameController.text.trim().length < 2 ||
+        _adminNameController.text.trim().length < 2 ||
+        !_corporateEmailController.text.contains('@') ||
+        !_adminEmailController.text.contains('@') ||
+        _adminPasswordController.text.length < 8) {
+      showBackendMessage(
+        'Preencha os dados, use senha com pelo menos 8 caracteres e aceite os termos.',
+      );
+      return;
+    }
+    await runBackendAction((repository) async {
+      await repository.registerCompany(
+        companyName: _companyNameController.text,
+        corporateEmail: _corporateEmailController.text,
+        fullName: _adminNameController.text,
+        email: _adminEmailController.text,
+        password: _adminPasswordController.text,
+      );
+      await repository.signOut();
+      if (!mounted) return;
+      showBackendSuccess(
+        'Empresa criada. Confirme seu e-mail; no primeiro acesso, deixe o código da empresa em branco.',
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -231,16 +267,9 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen> {
 
                   // Botão: CRIAR ORGANIZAÇÃO
                   AppPrimaryButton(
-                    label: 'CRIAR ORGANIZAÇÃO',
+                    label: isSubmitting ? 'CRIANDO...' : 'CRIAR ORGANIZAÇÃO',
                     icon: Icons.arrow_forward_rounded,
-                    onPressed: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const CompanySettingsScreen(),
-                        ),
-                      );
-                    },
+                    onPressed: isSubmitting ? null : _register,
                   ),
                   const SizedBox(height: 24),
 

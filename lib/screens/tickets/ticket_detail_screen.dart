@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../../core/backend/backend_config.dart';
+import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/constants/support_areas.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_notification.dart';
+import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
+import 'tickets_screen.dart';
 
 /// Item de evento na Linha do Tempo (Timeline) do Chamado
 class TimelineEvent {
@@ -36,33 +45,41 @@ class TicketDetailScreen extends StatefulWidget {
   final String ticketId;
   final String ticketTitle;
   final String ticketDescription;
+  final String ticketCategory;
   final String userName;
   final String department;
   final String slaTime;
   final bool isCritical;
   final bool isAdmin;
+  final bool canAccessQueue;
+  final bool openedFromQueue;
 
   const TicketDetailScreen({
     super.key,
     this.ticketId = '#TK-8892',
     this.ticketTitle = 'Meu computador não liga',
-    this.ticketDescription =
-        'O computador parou de funcionar subitamente. Já verifiquei os cabos de energia e tentei trocar de tomada, mas não liga.',
+    this.ticketDescription = 'O computador parou de funcionar subitamente. Já verifiquei os cabos de energia e tentei trocar de tomada, mas não liga.',
+    this.ticketCategory = 'hardware',
     this.userName = 'Carlos Mendes',
     this.department = 'Engenharia',
     this.slaTime = '05m',
     this.isCritical = true,
     this.isAdmin = false,
+    this.canAccessQueue = false,
+    this.openedFromQueue = false,
   });
 
   @override
   State<TicketDetailScreen> createState() => _TicketDetailScreenState();
 }
 
-class _TicketDetailScreenState extends State<TicketDetailScreen> {
-  int _currentNavIndex = 1; // Aba Tickets
+class _TicketDetailScreenState extends State<TicketDetailScreen>
+    with BackendAction<TicketDetailScreen> {
+  int get _currentNavIndex => widget.openedFromQueue ? 2 : 1;
 
   late List<TimelineEvent> _timelineEvents;
+  List<String> _assignedTechnicians = [];
+  bool _loadingAssignments = false;
 
   @override
   void initState() {
@@ -80,8 +97,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       TimelineEvent(
         author: 'IA OnSupport',
         time: '08:03 AM',
-        content:
-            'Sugeri verificar cabos e descarregar estática. O usuário informou que não funcionou.',
+        content: 'Sugeri verificar cabos e descarregar estática. O usuário informou que não funcionou.',
         icon: Icons.smart_toy_rounded,
         iconColor: AppColors.brandTitle,
         containerBg: AppColors.primaryButton.withValues(alpha: 0.12),
@@ -90,8 +106,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       TimelineEvent(
         author: 'Sistema Automático',
         time: '08:04 AM',
-        content:
-            'Chamado escalado para suporte técnico após tentativa de solução via IA.',
+        content: 'Chamado escalado para suporte técnico após tentativa de solução via IA.',
         icon: Icons.settings_rounded,
         iconColor: AppColors.textGray,
         isItalic: true,
@@ -106,31 +121,77 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         isTechnician: true,
       ),
     ];
+    if (BackendConfig.isConfigured) {
+      _loadAssignedTechnicians();
+    }
+  }
+
+  Future<void> _loadAssignedTechnicians() async {
+    setState(() => _loadingAssignments = true);
+    try {
+      final rows = await OnSupportRepository(Supabase.instance.client)
+          .listAssignedTechnicians(widget.ticketId);
+      if (!mounted) return;
+      setState(() {
+        _assignedTechnicians = rows
+            .map((row) => row['nome_completo'] as String)
+            .toList(growable: false);
+      });
+    } catch (_) {
+      // O restante do chamado continua disponível se os responsáveis falharem.
+    } finally {
+      if (mounted) setState(() => _loadingAssignments = false);
+    }
   }
 
   void _handleNavTap(int index) {
     if (index == _currentNavIndex) return;
 
     if (index == 0) {
-      Navigator.pop(context);
+      Navigator.popUntil(context, (route) => route.isFirst);
+    } else if (index == 1) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TicketsScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: widget.canAccessQueue,
+          ),
+        ),
+      );
+    } else if (index == 2 && widget.canAccessQueue) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TicketsScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: true,
+            queueMode: true,
+          ),
+        ),
+      );
     } else if (index == 3) {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ProfileScreen(isAdmin: widget.isAdmin),
+          builder: (context) => ProfileScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: widget.canAccessQueue,
+          ),
         ),
-      ).then((_) {
-        if (mounted) setState(() => _currentNavIndex = 1);
-      });
-    } else {
-      setState(() => _currentNavIndex = index);
+      );
+    } else if (index == 4 && widget.isAdmin) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const CompanySettingsScreen()),
+      );
     }
   }
 
-  void _showResponseDialog() {
+  Future<void> _showResponseDialog() async {
     final responseController = TextEditingController();
 
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppColors.cardBackground,
@@ -150,8 +211,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.reply_rounded,
-                          color: AppColors.brandTitle, size: 22),
+                      const Icon(
+                        Icons.reply_rounded,
+                        color: AppColors.brandTitle,
+                        size: 22,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Responder Chamado',
@@ -164,8 +228,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: AppColors.textGray, size: 20),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.textGray,
+                      size: 20,
+                    ),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -176,7 +243,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 maxLines: 4,
                 style: AppTextStyles.inputText,
                 decoration: InputDecoration(
-                  hintText: 'Digite a resposta ou atualização para este chamado...',
+                  hintText:
+                      'Digite a resposta ou atualização para este chamado...',
                   hintStyle: AppTextStyles.inputPlaceholder,
                   filled: true,
                   fillColor: AppColors.inputBackground,
@@ -187,55 +255,50 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8.0),
-                    borderSide:
-                        const BorderSide(color: AppColors.inputBorderFocused),
+                    borderSide: const BorderSide(
+                      color: AppColors.inputBorderFocused,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
-                onPressed: () {
-                  final text = responseController.text.trim();
-                  if (text.isEmpty) return;
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        final text = responseController.text.trim();
+                        if (text.isEmpty) return;
 
-                  setState(() {
-                    _timelineEvents.insert(
-                      _timelineEvents.length - 1,
-                      TimelineEvent(
-                        author: 'Você (Suporte)',
-                        time: 'Agora',
-                        content: text,
-                        icon: Icons.support_agent_rounded,
-                        iconColor: AppColors.brandTitle,
-                        containerBg:
-                            AppColors.primaryButton.withValues(alpha: 0.15),
-                        containerBorder:
-                            AppColors.brandTitle.withValues(alpha: 0.3),
-                      ),
-                    );
-                  });
-
-                  Navigator.pop(ctx);
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Row(
-                        children: [
-                          Icon(Icons.check_circle_rounded,
-                              color: AppColors.primaryButton, size: 20),
-                          SizedBox(width: 8),
-                          Text('Resposta adicionada ao histórico com sucesso!'),
-                        ],
-                      ),
-                      backgroundColor: AppColors.cardBackground,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.0),
-                        side: const BorderSide(color: AppColors.cardBorder),
-                      ),
-                    ),
-                  );
-                },
+                        await runBackendAction((repository) async {
+                          await repository.sendMessage(widget.ticketId, text);
+                          if (!mounted) return;
+                          setState(() {
+                            _timelineEvents.insert(
+                              _timelineEvents.length - 1,
+                              TimelineEvent(
+                                author: 'Você (Suporte)',
+                                time: 'Agora',
+                                content: text,
+                                icon: Icons.support_agent_rounded,
+                                iconColor: AppColors.brandTitle,
+                                containerBg: AppColors.primaryButton.withValues(
+                                  alpha: 0.15,
+                                ),
+                                containerBorder: AppColors.brandTitle
+                                    .withValues(alpha: 0.3),
+                              ),
+                            );
+                          });
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          await _loadAssignedTechnicians();
+                          if (mounted) {
+                            AppNotification.success(
+                              context,
+                              'Resposta registrada no chamado.',
+                            );
+                          }
+                        });
+                      },
                 icon: const Icon(Icons.send_rounded, size: 16),
                 label: Text(
                   'Enviar Resposta',
@@ -258,6 +321,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         ),
       ),
     );
+    responseController.dispose();
   }
 
   @override
@@ -270,6 +334,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _currentNavIndex,
         showCompanyTab: widget.isAdmin,
+        showQueueTab: widget.canAccessQueue,
         onTap: _handleNavTap,
       ),
       body: SafeArea(
@@ -312,10 +377,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         const SizedBox(width: 24),
 
                         // Coluna Direita: Timeline de Histórico & Ações
-                        Expanded(
-                          flex: 9,
-                          child: _buildTimelineCard(),
-                        ),
+                        Expanded(flex: 9, child: _buildTimelineCard()),
                       ],
                     )
                   else
@@ -360,10 +422,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 width: 1.0,
               ),
               gradient: const RadialGradient(
-                colors: [
-                  Color(0xFF0066FF),
-                  Color(0xFF001849),
-                ],
+                colors: [Color(0xFF0066FF), Color(0xFF001849)],
               ),
             ),
             child: const Center(
@@ -381,46 +440,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           ),
         ],
       ),
-      actions: [
-        GestureDetector(
-          onTap: () => _handleNavTap(3),
-          child: Container(
-            margin: const EdgeInsets.only(right: 16.0),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.primaryButton.withValues(alpha: 0.6),
-                width: 1.5,
-              ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18.0),
-              child: Image.network(
-                'https://lh3.googleusercontent.com/aida-public/AB6AXuBRHjHx1_JUlJKq7-j6EzxAIYFjR1FcS1c1-fRAcIw10WiLq0ycqoctp8roXq9gBtqeb7PR6SKc_9w0sI2oMO3pyTy15rLJaBd6kX8jQTCLooEITN0-hv1-Y0SI5OkT1u62yxBBQ24QIUzBDxUIJ745INdZOagG_LMf8NribI1UMkwnKfApBjV-WvNak08QvERkSIIoCGGOkc6MwPKjRCBRaVyo1-m29eePQD5ouA6C9f095TKGyo8HJw',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: AppColors.surfaceContainer,
-                    child: const Icon(
-                      Icons.person_rounded,
-                      size: 20,
-                      color: AppColors.brandTitle,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: const Color(0x1AFFFFFF),
-          height: 1.0,
-        ),
+        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
       ),
     );
   }
@@ -464,8 +486,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         Row(
           children: [
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10.0,
+                vertical: 4.0,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.primaryButton.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(4.0),
@@ -487,7 +511,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             if (widget.isCritical)
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0, vertical: 4.0),
+                  horizontal: 10.0,
+                  vertical: 4.0,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0x26FFB4AB),
                   borderRadius: BorderRadius.circular(20.0),
@@ -496,10 +522,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     width: 1.0,
                   ),
                   boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33FFB4AB),
-                      blurRadius: 8,
-                    ),
+                    BoxShadow(color: Color(0x33FFB4AB), blurRadius: 8),
                   ],
                 ),
                 child: Row(
@@ -512,10 +535,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                         shape: BoxShape.circle,
                         color: Color(0xFFFFB4AB),
                         boxShadow: [
-                          BoxShadow(
-                            color: Color(0xFFFFB4AB),
-                            blurRadius: 6,
-                          ),
+                          BoxShadow(color: Color(0xFFFFB4AB), blurRadius: 6),
                         ],
                       ),
                     ),
@@ -574,14 +594,69 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             const SizedBox(width: 8),
             Text(
               '${widget.userName} • ${widget.department}',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: AppColors.textGray,
-              ),
+              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textGray),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildMetadataBadge(
+              Icons.category_outlined,
+              SupportAreas.label(widget.ticketCategory),
+              AppColors.brandTitle,
+            ),
+            if (_loadingAssignments)
+              _buildMetadataBadge(
+                Icons.hourglass_top_rounded,
+                'Carregando responsáveis',
+                AppColors.textGray,
+              )
+            else if (_assignedTechnicians.isEmpty)
+              _buildMetadataBadge(
+                Icons.group_outlined,
+                'Sem técnico atribuído',
+                AppColors.textGray,
+              )
+            else
+              ..._assignedTechnicians.map(
+                (name) => _buildMetadataBadge(
+                  Icons.engineering_outlined,
+                  name,
+                  const Color(0xFF74D7FF),
+                ),
+              ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _buildMetadataBadge(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -596,15 +671,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           decoration: BoxDecoration(
             color: AppColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: AppColors.cardBorder,
-              width: 1.0,
-            ),
+            border: Border.all(color: AppColors.cardBorder, width: 1.0),
             gradient: LinearGradient(
-              colors: [
-                const Color(0x1AFFB4AB),
-                Colors.transparent,
-              ],
+              colors: [const Color(0x1AFFB4AB), Colors.transparent],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -671,10 +740,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       color: const Color(0xFFFFB4AB),
                       borderRadius: BorderRadius.circular(2.0),
                       boxShadow: const [
-                        BoxShadow(
-                          color: Color(0xFFFFB4AB),
-                          blurRadius: 8,
-                        ),
+                        BoxShadow(color: Color(0xFFFFB4AB), blurRadius: 8),
                       ],
                     ),
                   ),
@@ -689,10 +755,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           decoration: BoxDecoration(
             color: AppColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14.0),
-            border: Border.all(
-              color: AppColors.cardBorder,
-              width: 1.0,
-            ),
+            border: Border.all(color: AppColors.cardBorder, width: 1.0),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -766,11 +829,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
         if (isNarrow) {
           return Column(
-            children: [
-              slaCard,
-              const SizedBox(height: 14),
-              ambienteCard,
-            ],
+            children: [slaCard, const SizedBox(height: 14), ambienteCard],
           );
         }
 
@@ -791,10 +850,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
         boxShadow: const [
           BoxShadow(
             color: Color(0x1A0066FF),
@@ -813,9 +869,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               top: 0,
               bottom: 0,
               width: 3.5,
-              child: Container(
-                color: AppColors.primaryButton,
-              ),
+              child: Container(color: AppColors.primaryButton),
             ),
             Padding(
               padding: const EdgeInsets.all(20.0),
@@ -864,18 +918,17 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: AppColors.cardBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.cardBorder, width: 1.0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header da Timeline
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 18.0,
+              vertical: 14.0,
+            ),
             decoration: const BoxDecoration(
               color: AppColors.surfaceContainer,
               borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
@@ -906,7 +959,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0, vertical: 3.0),
+                    horizontal: 8.0,
+                    vertical: 3.0,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primaryButton.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4.0),
@@ -948,8 +1003,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: event.isTechnician
-                                  ? AppColors.primaryButton
-                                      .withValues(alpha: 0.2)
+                                  ? AppColors.primaryButton.withValues(
+                                      alpha: 0.2,
+                                    )
                                   : AppColors.surfaceContainerHigh,
                               border: Border.all(
                                 color: event.isTechnician
@@ -970,8 +1026,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                             Expanded(
                               child: Container(
                                 width: 2,
-                                margin:
-                                    const EdgeInsets.symmetric(vertical: 4.0),
+                                margin: const EdgeInsets.symmetric(
+                                  vertical: 4.0,
+                                ),
                                 decoration: const BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: [
@@ -1026,7 +1083,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                     color: event.containerBg,
                                     borderRadius: BorderRadius.circular(8.0),
                                     border: Border.all(
-                                      color: event.containerBorder ??
+                                      color:
+                                          event.containerBorder ??
                                           Colors.white.withValues(alpha: 0.05),
                                     ),
                                   ),
@@ -1035,8 +1093,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 13,
                                       height: 1.4,
-                                      color: AppColors.textWhite
-                                          .withValues(alpha: 0.9),
+                                      color: AppColors.textWhite.withValues(
+                                        alpha: 0.9,
+                                      ),
                                       fontStyle: event.isItalic
                                           ? FontStyle.italic
                                           : FontStyle.normal,

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../dashboard/dashboard_screen.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../login/login_screen.dart';
@@ -11,35 +14,36 @@ class PendingAccessScreen extends StatefulWidget {
   State<PendingAccessScreen> createState() => _PendingAccessScreenState();
 }
 
-class _PendingAccessScreenState extends State<PendingAccessScreen> {
-  bool _isChecking = false;
+class _PendingAccessScreenState extends State<PendingAccessScreen>
+    with BackendAction<PendingAccessScreen> {
+  bool get _isChecking => isSubmitting;
 
   void _handleCheckStatus() async {
-    setState(() {
-      _isChecking = true;
+    await runBackendAction((repository) async {
+      final profile = await repository.currentProfile();
+      if (!mounted) return;
+      if (profile['estado'] == 'ativo') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => DashboardScreen(
+              userRole: switch (profile['papel']) {
+                'super_admin' => UserRole.admin,
+                'tecnico' => UserRole.technician,
+                _ => UserRole.requester,
+              },
+              userName: profile['nome_completo'] as String,
+            ),
+          ),
+        );
+      } else {
+        showBackendMessage(
+          profile['estado'] == 'pendente'
+              ? 'Seu acesso ainda está pendente de aprovação pelo administrador.'
+              : 'Seu acesso não está autorizado.',
+        );
+      }
     });
-
-    // Simulação visual de verificação de status
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    if (mounted) {
-      setState(() {
-        _isChecking = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Seu acesso ainda está pendente de aprovação pelo administrador.',
-          ),
-          backgroundColor: AppColors.cardBackground,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8.0),
-            side: const BorderSide(color: AppColors.cardBorder),
-          ),
-        ),
-      );
-    }
   }
 
   @override
@@ -49,18 +53,21 @@ class _PendingAccessScreenState extends State<PendingAccessScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 24.0,
+            ),
             child: Container(
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 380),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 36.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 36.0,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(
-                  color: AppColors.cardBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -103,9 +110,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen> {
                   // Título: Acesso Pendente
                   Text(
                     'Acesso Pendente',
-                    style: AppTextStyles.screenTitle.copyWith(
-                      fontSize: 22,
-                    ),
+                    style: AppTextStyles.screenTitle.copyWith(fontSize: 22),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -135,7 +140,9 @@ class _PendingAccessScreenState extends State<PendingAccessScreen> {
                           borderRadius: BorderRadius.circular(6.0),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryButton.withValues(alpha: 0.25),
+                              color: AppColors.primaryButton.withValues(
+                                alpha: 0.25,
+                              ),
                               blurRadius: 12,
                               offset: const Offset(0, 2),
                             ),
@@ -181,13 +188,17 @@ class _PendingAccessScreenState extends State<PendingAccessScreen> {
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
                       onTap: () {
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
-                          ),
-                          (route) => false,
-                        );
+                        runBackendAction((repository) async {
+                          await repository.signOut();
+                          if (!context.mounted) return;
+                          Navigator.pushAndRemoveUntil(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                            (route) => false,
+                          );
+                        });
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8.0),

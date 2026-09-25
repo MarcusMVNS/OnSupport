@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../pending_access/pending_access_screen.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../widgets/app_text_field.dart';
@@ -15,12 +18,63 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with BackendAction<LoginScreen> {
   final TextEditingController _companyCodeController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+
+  Future<void> _signIn() async {
+    if (_emailController.text.trim().isEmpty ||
+        _passwordController.text.isEmpty) {
+      showBackendMessage('Preencha e-mail e senha.');
+      return;
+    }
+    await runBackendAction((repository) async {
+      final profile = await repository.signIn(
+        companyCode: _companyCodeController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      if (profile['papel'] == 'super_admin') {
+        final company = profile['empresas'] as Map<String, dynamic>;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Código da empresa'),
+            content: SelectableText(
+              'Compartilhe este código com sua equipe:\n${company['codigo']}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('CONTINUAR'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => profile['estado'] == 'pendente'
+              ? const PendingAccessScreen()
+              : DashboardScreen(
+                  userRole: switch (profile['papel']) {
+                    'super_admin' => UserRole.admin,
+                    'tecnico' => UserRole.technician,
+                    _ => UserRole.requester,
+                  },
+                  userName: profile['nome_completo'] as String,
+                ),
+        ),
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -37,18 +91,21 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 24.0,
+            ),
             child: Container(
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 400),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 32.0,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(
-                  color: AppColors.cardBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: AppColors.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000), // Sombra suave de profundidade
@@ -100,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 6),
                   AppTextField(
-                    placeholder: 'Ex: EMP-1234',
+                    placeholder: 'Código (opcional para super-admin)',
                     controller: _companyCodeController,
                   ),
                   const SizedBox(height: 16),
@@ -114,10 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: AppColors.textLabel,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'E-mail / ID',
-                        style: AppTextStyles.fieldLabel,
-                      ),
+                      Text('E-mail / ID', style: AppTextStyles.fieldLabel),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -137,10 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: AppColors.textLabel,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Senha',
-                        style: AppTextStyles.fieldLabel,
-                      ),
+                      Text('Senha', style: AppTextStyles.fieldLabel),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -182,26 +233,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   // Botão: ENTRAR
                   AppPrimaryButton(
-                    label: 'ENTRAR',
+                    label: isSubmitting ? 'ENTRANDO...' : 'ENTRAR',
                     icon: Icons.login_rounded,
-                    onPressed: () {
-                      final email = _emailController.text.trim();
-                      final isAdmin = email.toLowerCase().contains('admin');
-                      final namePart = email.isNotEmpty ? email.split('@').first : 'Carlos';
-                      final formattedName = namePart.isNotEmpty
-                          ? namePart[0].toUpperCase() + namePart.substring(1)
-                          : 'Carlos';
-
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => DashboardScreen(
-                            userRole: isAdmin ? UserRole.admin : UserRole.requester,
-                            userName: formattedName,
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: isSubmitting ? null : _signIn,
                   ),
                   const SizedBox(height: 10),
 

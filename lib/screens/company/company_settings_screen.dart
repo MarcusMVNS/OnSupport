@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/backend/backend_action.dart';
+import '../../core/backend/backend_config.dart';
+import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../widgets/app_notification.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../users/user_management_screen.dart';
+import '../profile/profile_screen.dart';
+import '../tickets/tickets_screen.dart';
 
 /// Tela de Configurações da Empresa (Super-Admin) do OnSupport.
 class CompanySettingsScreen extends StatefulWidget {
@@ -14,34 +22,51 @@ class CompanySettingsScreen extends StatefulWidget {
   State<CompanySettingsScreen> createState() => _CompanySettingsScreenState();
 }
 
-class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
+class _CompanySettingsScreenState extends State<CompanySettingsScreen>
+    with BackendAction<CompanySettingsScreen> {
   bool _copied = false;
-  int _currentNavIndex = 4; // Aba "Empresa" selecionada por padrão
+  bool _loading = BackendConfig.isConfigured;
+  String? _loadError;
+  Map<String, dynamic>? _company;
+  final int _currentNavIndex = 4; // Aba "Empresa" selecionada por padrão
+
+  @override
+  void initState() {
+    super.initState();
+    if (BackendConfig.isConfigured) {
+      _loadCompany();
+    } else {
+      _loadError = 'Configure o Supabase para carregar a empresa.';
+    }
+  }
+
+  Future<void> _loadCompany() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final company = await OnSupportRepository(Supabase.instance.client)
+          .companyOverview();
+      if (mounted) setState(() => _company = company);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = 'Não foi possível carregar a empresa.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   void _copyCompanyCode() {
-    Clipboard.setData(const ClipboardData(text: 'ORG-8842-X'));
+    final code = _company?['codigo'] as String?;
+    if (code == null) return;
+    Clipboard.setData(ClipboardData(text: code));
     setState(() {
       _copied = true;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: AppColors.primaryButton, size: 20),
-            SizedBox(width: 8),
-            Text('Código ORG-8842-X copiado para a área de transferência!'),
-          ],
-        ),
-        backgroundColor: AppColors.cardBackground,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
-          side: const BorderSide(color: AppColors.cardBorder),
-        ),
-      ),
-    );
+    AppNotification.info(context, 'Código $code copiado.');
 
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
@@ -52,6 +77,91 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
     });
   }
 
+  Future<void> _showEditCompanyDialog() async {
+    if (_company == null) return;
+    final nameController = TextEditingController(
+      text: _company!['nome'] as String? ?? '',
+    );
+    final descriptionController = TextEditingController(
+      text: _company!['descricao'] as String? ?? '',
+    );
+    final emailController = TextEditingController(
+      text: _company!['email_corporativo'] as String? ?? '',
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        title: const Text('Editar empresa'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                maxLength: 120,
+                decoration: const InputDecoration(labelText: 'Nome da empresa'),
+              ),
+              TextField(
+                controller: descriptionController,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Descrição'),
+              ),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'E-mail corporativo',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (nameController.text.trim().length < 2 ||
+                  !emailController.text.contains('@')) {
+                showBackendMessage('Informe nome e e-mail válidos.');
+                return;
+              }
+              await runBackendAction((repository) async {
+                await repository.updateCompany(
+                  name: nameController.text,
+                  description: descriptionController.text,
+                  corporateEmail: emailController.text,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                await _loadCompany();
+                if (mounted) {
+                  showBackendSuccess('Configurações da empresa atualizadas.');
+                }
+              });
+            },
+            child: const Text('SALVAR'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    descriptionController.dispose();
+    emailController.dispose();
+  }
+
+  String get _creationDate {
+    final value = _company?['criado_em'] as String?;
+    final date = value == null ? null : DateTime.tryParse(value)?.toLocal();
+    if (date == null) return '—';
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -59,11 +169,32 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       appBar: const AppTopBar(),
       bottomNavigationBar: AppBottomNavBar(
         showCompanyTab: true,
+        showQueueTab: true,
         currentIndex: _currentNavIndex,
         onTap: (index) {
-          setState(() {
-            _currentNavIndex = index;
-          });
+          if (index == _currentNavIndex) return;
+          if (index == 0) {
+            Navigator.popUntil(context, (route) => route.isFirst);
+          } else if (index == 1 || index == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TicketsScreen(
+                  isAdmin: true,
+                  canAccessQueue: true,
+                  queueMode: index == 2,
+                ),
+              ),
+            );
+          } else if (index == 3) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const ProfileScreen(isAdmin: true, canAccessQueue: true),
+              ),
+            );
+          }
         },
       ),
       body: Stack(
@@ -103,6 +234,20 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_loading) ...[
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 20),
+                      ],
+                      if (_loadError != null) ...[
+                        Text(_loadError!, style: AppTextStyles.screenSubtitle),
+                        TextButton(
+                          onPressed: BackendConfig.isConfigured
+                              ? _loadCompany
+                              : null,
+                          child: const Text('TENTAR NOVAMENTE'),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       // Cabeçalho da Página
                       _buildPageHeader(),
                       const SizedBox(height: 24),
@@ -186,18 +331,13 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   color: AppColors.brandTitle,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'SUPER-ADMIN',
-                  style: AppTextStyles.sectionHeader,
-                ),
+                Text('SUPER-ADMIN', style: AppTextStyles.sectionHeader),
               ],
             ),
             const SizedBox(height: 6),
             Text(
               'Configurações da Empresa',
-              style: AppTextStyles.screenTitle.copyWith(
-                fontSize: 26,
-              ),
+              style: AppTextStyles.screenTitle.copyWith(fontSize: 26),
             ),
             const SizedBox(height: 4),
             Text(
@@ -210,7 +350,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         final editButton = MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
-            onTap: () {},
+            onTap: _company == null ? null : _showEditCompanyDialog,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
@@ -230,7 +370,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   Icon(Icons.edit_outlined, size: 16, color: Colors.white),
                   SizedBox(width: 8),
                   Text(
-                    'Editar Perfil',
+                    'Editar Empresa',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -246,11 +386,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         if (isMobile) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              infoColumn,
-              const SizedBox(height: 16),
-              editButton,
-            ],
+            children: [infoColumn, const SizedBox(height: 16), editButton],
           );
         }
 
@@ -291,10 +427,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF22262E),
-                      Color(0xFF131518),
-                    ],
+                    colors: [Color(0xFF22262E), Color(0xFF131518)],
                   ),
                 ),
                 child: const Center(
@@ -313,14 +446,14 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Nova Corp Technologies',
-                      style: AppTextStyles.screenTitle.copyWith(
-                        fontSize: 20,
-                      ),
+                      _company?['nome'] as String? ?? 'Carregando empresa...',
+                      style: AppTextStyles.screenTitle.copyWith(fontSize: 20),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Plataforma Global de Soluções Cloud',
+                      (_company?['descricao'] as String?)?.isNotEmpty == true
+                          ? _company!['descricao'] as String
+                          : 'Organização cadastrada no OnSupport',
                       style: AppTextStyles.screenSubtitle,
                     ),
                   ],
@@ -332,7 +465,10 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
 
           // Bloco do Código da Empresa
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14.0,
+              vertical: 10.0,
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFF0C0E11),
               borderRadius: BorderRadius.circular(8.0),
@@ -356,7 +492,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'ORG-8842-X',
+                      _company?['codigo'] as String? ?? '—',
                       style: AppTextStyles.brandLogo.copyWith(
                         fontSize: 15,
                         letterSpacing: 1.5,
@@ -424,7 +560,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '1,204',
+                    '${_company?['total_usuarios'] ?? 0}',
                     style: AppTextStyles.screenTitle.copyWith(
                       fontSize: 24,
                       color: AppColors.brandTitle,
@@ -460,7 +596,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '342',
+                    '${_company?['chamados_ativos'] ?? 0}',
                     style: AppTextStyles.screenTitle.copyWith(
                       fontSize: 24,
                       color: AppColors.textWhite,
@@ -478,26 +614,9 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           const SizedBox(height: 16),
           Divider(color: Colors.white.withValues(alpha: 0.06), height: 1),
           const SizedBox(height: 12),
-
-          // Link de ação
-          GestureDetector(
-            onTap: () {},
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Ver relatório completo',
-                  style: AppTextStyles.linkText.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
-                  color: AppColors.linkColor,
-                ),
-              ],
-            ),
+          Text(
+            'Métricas atualizadas diretamente da organização.',
+            style: AppTextStyles.screenSubtitle.copyWith(fontSize: 12),
           ),
         ],
       ),
@@ -531,14 +650,16 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           // E-mail de Contato Principal
           Text('E-mail de Contato Principal', style: AppTextStyles.fieldLabel),
           const SizedBox(height: 6),
-          _buildReadonlyField(text: 'admin@novacorp.com'),
+          _buildReadonlyField(
+            text: _company?['email_corporativo'] as String? ?? '—',
+          ),
           const SizedBox(height: 14),
 
           // Data de Fundação / Cadastro
           Text('Data de Fundação / Cadastro', style: AppTextStyles.fieldLabel),
           const SizedBox(height: 6),
           _buildReadonlyField(
-            text: '15 de Outubro, 2023',
+            text: _creationDate,
             icon: Icons.calendar_today_outlined,
           ),
           const SizedBox(height: 14),
@@ -547,14 +668,14 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           Text('Status da Conta', style: AppTextStyles.fieldLabel),
           const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14.0,
+              vertical: 12.0,
+            ),
             decoration: BoxDecoration(
               color: AppColors.inputBackground,
               borderRadius: BorderRadius.circular(6.0),
-              border: Border.all(
-                color: AppColors.inputBorder,
-                width: 1.0,
-              ),
+              border: Border.all(color: AppColors.inputBorder, width: 1.0),
             ),
             child: Row(
               children: [
@@ -575,7 +696,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                 ),
                 const SizedBox(width: 10),
                 const Text(
-                  'ATIVA & VERIFICADA',
+                  'ATIVA',
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 12,
@@ -617,9 +738,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           const SizedBox(height: 8),
           Text(
             'Gerencie permissões, aprove novos membros e controle as políticas de acesso dos agentes da sua organização.',
-            style: AppTextStyles.screenSubtitle.copyWith(
-              height: 1.45,
-            ),
+            style: AppTextStyles.screenSubtitle.copyWith(height: 1.45),
           ),
           const SizedBox(height: 24),
 
@@ -636,7 +755,10 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                 );
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 14.0,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1B1E23),
                   borderRadius: BorderRadius.circular(8.0),
@@ -686,10 +808,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
     return BoxDecoration(
       color: AppColors.cardBackground,
       borderRadius: BorderRadius.circular(16.0),
-      border: Border.all(
-        color: AppColors.cardBorder,
-        width: 1.0,
-      ),
+      border: Border.all(color: AppColors.cardBorder, width: 1.0),
       boxShadow: const [
         BoxShadow(
           color: Color(0x66000000),
@@ -708,10 +827,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.inputBackground,
         borderRadius: BorderRadius.circular(6.0),
-        border: Border.all(
-          color: AppColors.inputBorder,
-          width: 1.0,
-        ),
+        border: Border.all(color: AppColors.inputBorder, width: 1.0),
       ),
       child: Row(
         children: [
@@ -719,10 +835,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
             Icon(icon, size: 16, color: AppColors.textGray),
             const SizedBox(width: 8),
           ],
-          Text(
-            text,
-            style: AppTextStyles.inputText.copyWith(fontSize: 14),
-          ),
+          Text(text, style: AppTextStyles.inputText.copyWith(fontSize: 14)),
         ],
       ),
     );
