@@ -7,21 +7,29 @@ alter table public.perfis
   add column cargo text,
   add column ramal text,
   add column foto_caminho text,
-  add column tema_preferido text not null default 'escuro',
+  add column tema_preferido text not null default 'sistema',
   add column perfil_completo_em timestamptz,
   add column atualizado_em timestamptz not null default now();
 
--- Telefones antigos podem estar formatados. Valores que não podem ser
--- normalizados com segurança permanecem nulos e exigirão novo preenchimento.
+-- Telefones antigos podem estar formatados. Apenas separadores usuais são
+-- aceitos; valores ambíguos permanecem nulos e exigirão novo preenchimento.
 update public.perfis
 set telefone = case
-  when regexp_replace(coalesce(telefone, ''), '[^0-9+]', '', 'g')
-      ~ '^\+?[0-9]{10,15}$'
-    then regexp_replace(telefone, '[^0-9+]', '', 'g')
+  when trim(coalesce(telefone, '')) ~ '^\+?[0-9 ()-]+$'
+    and regexp_replace(coalesce(telefone, ''), '[^0-9]', '', 'g')
+      ~ '^[0-9]{10,15}$'
+    then case
+      when trim(telefone) like '+%'
+        then '+' || regexp_replace(telefone, '[^0-9]', '', 'g')
+      else regexp_replace(telefone, '[^0-9]', '', 'g')
+    end
   else null
 end;
 
 alter table public.perfis
+  add constraint perfis_nome_completo_formato_check check (
+    nome_completo !~ E'[\n\r\t]'
+  ),
   add constraint perfis_departamento_check check (
     departamento is null
     or (
@@ -43,16 +51,22 @@ alter table public.perfis
     ramal is null or ramal ~ '^[0-9]{1,10}$'
   ),
   add constraint perfis_foto_caminho_check check (
-    foto_caminho is null or foto_caminho = id::text || '/avatar'
+    foto_caminho is null
+    or foto_caminho ~ (
+      '^' || id::text
+      || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+    )
   ),
   add constraint perfis_tema_preferido_check check (
-    tema_preferido in ('claro', 'escuro')
+    tema_preferido in ('claro', 'escuro', 'sistema')
   );
 
 create function public.preparar_perfil_onboarding()
 returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
+  telefone_informado text;
+  telefone_digitos text;
   telefone_normalizado text;
   ramal_normalizado text;
 begin
@@ -60,22 +74,32 @@ begin
   new.departamento := nullif(trim(new.departamento), '');
   new.cargo := nullif(trim(new.cargo), '');
   new.foto_caminho := nullif(trim(new.foto_caminho), '');
+  new.tema_preferido := lower(trim(new.tema_preferido));
 
-  telefone_normalizado := regexp_replace(
-    coalesce(new.telefone, ''),
-    '[^0-9+]',
-    '',
-    'g'
-  );
-  new.telefone := nullif(telefone_normalizado, '');
+  telefone_informado := trim(coalesce(new.telefone, ''));
+  telefone_digitos := regexp_replace(telefone_informado, '[^0-9]', '', 'g');
+  if telefone_informado = '' then
+    new.telefone := null;
+  elsif telefone_informado !~ '^\+?[0-9 ()-]+$'
+    or telefone_digitos !~ '^[0-9]{10,15}$' then
+    raise exception
+      'O telefone deve conter de 10 a 15 dígitos e apenas +, espaços, parênteses ou hífen'
+      using errcode = '22023';
+  else
+    telefone_normalizado := case
+      when telefone_informado like '+%' then '+' || telefone_digitos
+      else telefone_digitos
+    end;
+    new.telefone := telefone_normalizado;
+  end if;
 
-  ramal_normalizado := regexp_replace(
-    coalesce(new.ramal, ''),
-    '[^0-9]',
-    '',
-    'g'
-  );
-  new.ramal := nullif(ramal_normalizado, '');
+  ramal_normalizado := nullif(trim(coalesce(new.ramal, '')), '');
+  if ramal_normalizado is not null
+    and ramal_normalizado !~ '^[0-9]{1,10}$' then
+    raise exception 'O ramal deve conter de 1 a 10 dígitos'
+      using errcode = '22023';
+  end if;
+  new.ramal := ramal_normalizado;
   new.atualizado_em := now();
 
   if length(new.nome_completo) between 2 and 120
@@ -108,19 +132,13 @@ for each row execute function public.preparar_perfil_onboarding();
 update public.perfis
 set atualizado_em = now();
 
--- Mantém o contrato antigo de atualização restrito às colunas já expostas. A
--- RPC abaixo é o caminho preferencial e único para os novos campos.
+-- Toda mutação do perfil passa pela RPC abaixo. Isso impede atualizações
+-- parciais que deixem o cadastro em um estado incoerente.
+revoke update on public.perfis from authenticated;
+revoke update (nome_completo, telefone, receber_push, receber_emails)
+on public.perfis from authenticated;
+
 drop policy if exists perfil_atualizacao_propria on public.perfis;
-create policy perfil_atualizacao_propria on public.perfis
-for update to authenticated
-using (
-  id = (select auth.uid())
-  and estado in ('pendente', 'ativo')
-)
-with check (
-  id = (select auth.uid())
-  and estado in ('pendente', 'ativo')
-);
 
 create function public.atualizar_meu_perfil(
   novo_nome_completo text,
@@ -138,13 +156,12 @@ declare
   nome_normalizado text := trim(coalesce(novo_nome_completo, ''));
   departamento_normalizado text := trim(coalesce(novo_departamento, ''));
   cargo_normalizado text := trim(coalesce(novo_cargo, ''));
-  telefone_normalizado text := regexp_replace(
-    coalesce(novo_telefone, ''), '[^0-9+]', '', 'g'
+  telefone_informado text := trim(coalesce(novo_telefone, ''));
+  telefone_digitos text := regexp_replace(
+    trim(coalesce(novo_telefone, '')), '[^0-9]', '', 'g'
   );
-  ramal_normalizado text := nullif(
-    regexp_replace(coalesce(novo_ramal, ''), '[^0-9]', '', 'g'),
-    ''
-  );
+  telefone_normalizado text;
+  ramal_normalizado text := nullif(trim(coalesce(novo_ramal, '')), '');
   tema_normalizado text := lower(trim(coalesce(novo_tema_preferido, '')));
 begin
   select * into perfil_atual
@@ -159,17 +176,49 @@ begin
   end if;
 
   if length(nome_normalizado) not between 2 and 120
-    or nome_normalizado ~ E'[\n\r\t]'
-    or length(departamento_normalizado) not between 2 and 80
-    or departamento_normalizado ~ E'[\n\r\t]'
-    or length(cargo_normalizado) not between 2 and 80
-    or cargo_normalizado ~ E'[\n\r\t]'
-    or telefone_normalizado !~ '^\+?[0-9]{10,15}$'
-    or (ramal_normalizado is not null and ramal_normalizado !~ '^[0-9]{1,10}$')
-    or tema_normalizado not in ('claro', 'escuro')
-    or receber_notificacoes_push is null
+    or nome_normalizado ~ E'[\n\r\t]' then
+    raise exception 'O nome deve ter entre 2 e 120 caracteres, em uma única linha'
+      using errcode = '22023';
+  end if;
+
+  if length(departamento_normalizado) not between 2 and 80
+    or departamento_normalizado ~ E'[\n\r\t]' then
+    raise exception 'O departamento deve ter entre 2 e 80 caracteres, em uma única linha'
+      using errcode = '22023';
+  end if;
+
+  if length(cargo_normalizado) not between 2 and 80
+    or cargo_normalizado ~ E'[\n\r\t]' then
+    raise exception 'O cargo deve ter entre 2 e 80 caracteres, em uma única linha'
+      using errcode = '22023';
+  end if;
+
+  if telefone_informado !~ '^\+?[0-9 ()-]+$'
+    or telefone_digitos !~ '^[0-9]{10,15}$' then
+    raise exception
+      'O telefone deve conter de 10 a 15 dígitos e apenas +, espaços, parênteses ou hífen'
+      using errcode = '22023';
+  end if;
+  telefone_normalizado := case
+    when telefone_informado like '+%' then '+' || telefone_digitos
+    else telefone_digitos
+  end;
+
+  if ramal_normalizado is not null
+    and ramal_normalizado !~ '^[0-9]{1,10}$' then
+    raise exception 'O ramal deve conter de 1 a 10 dígitos'
+      using errcode = '22023';
+  end if;
+
+  if tema_normalizado not in ('claro', 'escuro', 'sistema') then
+    raise exception 'O tema deve ser claro, escuro ou sistema'
+      using errcode = '22023';
+  end if;
+
+  if receber_notificacoes_push is null
     or receber_notificacoes_email is null then
-    raise exception 'Dados do perfil inválidos' using errcode = '22023';
+    raise exception 'As preferências de notificação são obrigatórias'
+      using errcode = '22023';
   end if;
 
   update public.perfis
@@ -196,14 +245,21 @@ grant execute on function public.atualizar_meu_perfil(
   text, text, text, text, text, text, boolean, boolean
 ) to authenticated;
 
--- O caminho é determinístico. Isso impede que um perfil referencie o arquivo
--- de outra pessoa e evita acumular versões órfãs no Storage.
+-- A foto usa caminho versionado para que o upload termine antes da troca no
+-- perfil. A RPC devolve o caminho anterior, que pode ser removido com segurança
+-- somente depois do swap atômico.
 create function public.definir_foto_perfil(novo_caminho text)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   perfil_atual public.perfis;
   caminho_normalizado text := nullif(trim(coalesce(novo_caminho, '')), '');
+  caminho_anterior text;
+  metadados_arquivo jsonb;
+  mime_arquivo text;
+  tamanho_arquivo_texto text;
+  tamanho_arquivo bigint;
+  extensao_arquivo text;
 begin
   select * into perfil_atual
   from public.perfis p
@@ -216,28 +272,56 @@ begin
       using errcode = '42501';
   end if;
 
-  if caminho_normalizado is not null
-    and caminho_normalizado <> perfil_atual.id::text || '/avatar' then
+  if caminho_normalizado is not null and caminho_normalizado !~ (
+    '^' || perfil_atual.id::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  ) then
     raise exception 'Caminho da foto inválido' using errcode = '22023';
   end if;
 
-  if caminho_normalizado is not null and not exists (
-    select 1
+  if caminho_normalizado is not null then
+    select o.metadata into metadados_arquivo
     from storage.objects o
     where o.bucket_id = 'avatares'
-      and o.name = caminho_normalizado
-  ) then
-    raise exception 'Envie a foto antes de vinculá-la ao perfil'
-      using errcode = '22023';
+      and o.name = caminho_normalizado;
+
+    if not found then
+      raise exception 'Envie a foto antes de vinculá-la ao perfil'
+        using errcode = '22023';
+    end if;
+
+    mime_arquivo := lower(coalesce(metadados_arquivo->>'mimetype', ''));
+    tamanho_arquivo_texto := metadados_arquivo->>'size';
+    extensao_arquivo := lower(
+      substring(caminho_normalizado from '\.([^.]+)$')
+    );
+
+    if tamanho_arquivo_texto is null
+      or tamanho_arquivo_texto !~ '^[0-9]{1,7}$' then
+      raise exception 'Metadados de tamanho da foto inválidos'
+        using errcode = '22023';
+    end if;
+    tamanho_arquivo := tamanho_arquivo_texto::bigint;
+
+    if mime_arquivo not in ('image/jpeg', 'image/png', 'image/webp')
+      or tamanho_arquivo not between 1 and 2097152
+      or (extensao_arquivo in ('jpg', 'jpeg') and mime_arquivo <> 'image/jpeg')
+      or (extensao_arquivo = 'png' and mime_arquivo <> 'image/png')
+      or (extensao_arquivo = 'webp' and mime_arquivo <> 'image/webp') then
+      raise exception 'A foto deve ser JPG, PNG ou WebP e ter no máximo 2 MB'
+        using errcode = '22023';
+    end if;
   end if;
 
+  caminho_anterior := perfil_atual.foto_caminho;
   update public.perfis
   set foto_caminho = caminho_normalizado
   where id = perfil_atual.id
   returning * into perfil_atual;
 
   return to_jsonb(perfil_atual) || jsonb_build_object(
-    'cadastro_completo', perfil_atual.perfil_completo_em is not null
+    'cadastro_completo', perfil_atual.perfil_completo_em is not null,
+    'foto_anterior_caminho', caminho_anterior
   );
 end;
 $$;
@@ -280,6 +364,33 @@ revoke all on function public.pode_editar_proprio_perfil()
 grant execute on function public.pode_editar_proprio_perfil()
   to authenticated;
 
+create function public.pode_acessar_sistema()
+returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.perfis p
+    where p.id = (select auth.uid())
+      and p.estado = 'ativo'
+      and p.perfil_completo_em is not null
+  );
+$$;
+revoke all on function public.pode_acessar_sistema()
+  from public, anon;
+grant execute on function public.pode_acessar_sistema()
+  to authenticated;
+
+-- Catálogos técnicos alimentam telas de negócio e também obedecem ao lock.
+drop policy if exists dominio_suporte_leitura on public.dominios_suporte;
+create policy dominio_suporte_leitura on public.dominios_suporte
+for select to authenticated
+using (public.pode_acessar_sistema());
+
+drop policy if exists area_suporte_leitura on public.areas_suporte;
+create policy area_suporte_leitura on public.areas_suporte
+for select to authenticated
+using (public.pode_acessar_sistema());
+
 drop policy if exists avatar_leitura_propria on storage.objects;
 drop policy if exists avatar_criacao_propria on storage.objects;
 drop policy if exists avatar_atualizacao_propria on storage.objects;
@@ -289,7 +400,10 @@ create policy avatar_leitura_propria on storage.objects
 for select to authenticated
 using (
   bucket_id = 'avatares'
-  and name = (select auth.uid())::text || '/avatar'
+  and name ~ (
+    '^' || (select auth.uid())::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  )
   and public.pode_editar_proprio_perfil()
 );
 
@@ -297,7 +411,10 @@ create policy avatar_criacao_propria on storage.objects
 for insert to authenticated
 with check (
   bucket_id = 'avatares'
-  and name = (select auth.uid())::text || '/avatar'
+  and name ~ (
+    '^' || (select auth.uid())::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  )
   and public.pode_editar_proprio_perfil()
 );
 
@@ -305,12 +422,18 @@ create policy avatar_atualizacao_propria on storage.objects
 for update to authenticated
 using (
   bucket_id = 'avatares'
-  and name = (select auth.uid())::text || '/avatar'
+  and name ~ (
+    '^' || (select auth.uid())::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  )
   and public.pode_editar_proprio_perfil()
 )
 with check (
   bucket_id = 'avatares'
-  and name = (select auth.uid())::text || '/avatar'
+  and name ~ (
+    '^' || (select auth.uid())::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  )
   and public.pode_editar_proprio_perfil()
 );
 
@@ -318,7 +441,10 @@ create policy avatar_exclusao_propria on storage.objects
 for delete to authenticated
 using (
   bucket_id = 'avatares'
-  and name = (select auth.uid())::text || '/avatar'
+  and name ~ (
+    '^' || (select auth.uid())::text
+    || '/avatar_[0-9]{13}\.(jpg|jpeg|png|webp)$'
+  )
   and public.pode_editar_proprio_perfil()
 );
 
@@ -418,6 +544,43 @@ revoke all on function public.exigir_acesso_sistema()
 -- RPCs SECURITY DEFINER não obedecem às RLS do chamador. As implementações
 -- atuais são preservadas com nomes internos e recebem wrappers com o mesmo
 -- contrato público, adicionando o guard de onboarding em um único ponto.
+do $$
+declare
+  assinatura text;
+  funcoes_protegidas constant text[] := array[
+    'public.obter_resumo_empresa()',
+    'public.atualizar_empresa(text,text,text)',
+    'public.iniciar_triagem(text)',
+    'public.finalizar_triagem(uuid,boolean)',
+    'public.listar_fila_chamados(integer,integer)',
+    'public.listar_tecnicos_chamado(uuid)',
+    'public.revisar_membro(uuid,text,text,text[])',
+    'public.propor_solucao_chamado(uuid,text)',
+    'public.avaliar_solucao_chamado(uuid,boolean,text)',
+    'public.obter_detalhes_chamado(uuid)',
+    'public.buscar_chamados_semelhantes(uuid,integer,integer)',
+    'public.obter_dashboard(integer)'
+  ];
+begin
+  foreach assinatura in array funcoes_protegidas loop
+    if to_regprocedure(assinatura) is null then
+      raise exception 'Contrato de função ausente antes do onboarding: %',
+        assinatura using errcode = '42883';
+    end if;
+
+    if not exists (
+      select 1
+      from pg_catalog.pg_proc p
+      where p.oid = to_regprocedure(assinatura)
+        and p.prosecdef
+    ) then
+      raise exception 'A função protegida deve ser SECURITY DEFINER: %',
+        assinatura using errcode = '42501';
+    end if;
+  end loop;
+end;
+$$;
+
 alter function public.obter_resumo_empresa()
   rename to obter_resumo_empresa_sem_onboarding;
 revoke all on function public.obter_resumo_empresa_sem_onboarding()

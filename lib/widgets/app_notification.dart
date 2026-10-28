@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
+import '../core/theme/app_palette.dart';
 
 enum AppNotificationType { success, error, info, deleted }
 
@@ -112,22 +112,22 @@ class _NotificationCardState extends State<_NotificationCard> {
       AppNotificationType.success => (
         'Ação concluída',
         Icons.check_circle_rounded,
-        const Color(0xFFC3F400),
+        context.appPalette.success,
       ),
       AppNotificationType.error => (
         'Não foi possível concluir',
         Icons.error_rounded,
-        AppColors.error,
+        context.appPalette.error,
       ),
       AppNotificationType.deleted => (
         'Item excluído',
         Icons.delete_rounded,
-        const Color(0xFFFFB59D),
+        context.appPalette.error,
       ),
       AppNotificationType.info => (
         'Informação',
         Icons.info_rounded,
-        AppColors.brandTitle,
+        context.appPalette.brandTitle,
       ),
     };
 
@@ -148,7 +148,7 @@ class _NotificationCardState extends State<_NotificationCard> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerHigh,
+              color: context.appPalette.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: color.withValues(alpha: 0.55)),
               boxShadow: const [
@@ -179,8 +179,8 @@ class _NotificationCardState extends State<_NotificationCard> {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
-                          color: AppColors.textWhite,
+                        style: TextStyle(
+                          color: context.appPalette.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -188,8 +188,8 @@ class _NotificationCardState extends State<_NotificationCard> {
                       const SizedBox(height: 3),
                       Text(
                         widget.message,
-                        style: const TextStyle(
-                          color: AppColors.textLabel,
+                        style: TextStyle(
+                          color: context.appPalette.textLabel,
                           fontSize: 13,
                           height: 1.35,
                         ),
@@ -201,9 +201,9 @@ class _NotificationCardState extends State<_NotificationCard> {
                   tooltip: 'Fechar notificação',
                   onPressed: widget.onClose,
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
-                    color: AppColors.textGray,
+                    color: context.appPalette.textSecondary,
                     size: 18,
                   ),
                 ),

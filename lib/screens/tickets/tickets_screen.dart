@@ -4,18 +4,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/backend_config.dart';
 import '../../core/backend/onsupport_repository.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/constants/support_areas.dart';
+import '../../core/models/queue_filter.dart';
+import '../../core/models/ticket_status.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
-import '../profile/profile_screen.dart';
 import '../company/company_settings_screen.dart';
+import '../profile/profile_screen.dart';
+import '../projects/projects_screen.dart';
 import 'ai_chat_ticket_screen.dart';
 import 'ticket_detail_screen.dart';
-
-/// Status possíveis para um chamado.
-enum TicketStatus { inAnalysis, open, inProgress, awaitingApproval, resolved }
 
 /// Modelo de dados representativo de um Chamado.
 class TicketItem {
@@ -25,6 +25,8 @@ class TicketItem {
   final String category;
   final TicketStatus status;
   final String timeText;
+  final String? requesterName;
+  final String? requesterDepartment;
   final bool isCriticalSla;
 
   TicketItem({
@@ -34,6 +36,8 @@ class TicketItem {
     required this.category,
     required this.status,
     required this.timeText,
+    this.requesterName,
+    this.requesterDepartment,
     this.isCriticalSla = false,
   });
 
@@ -45,12 +49,14 @@ class TicketsScreen extends StatefulWidget {
   final bool isAdmin;
   final bool canAccessQueue;
   final bool queueMode;
+  final QueueFilter? initialQueueFilter;
 
   const TicketsScreen({
     super.key,
     this.isAdmin = false,
     this.canAccessQueue = false,
     this.queueMode = false,
+    this.initialQueueFilter,
   });
 
   @override
@@ -59,7 +65,8 @@ class TicketsScreen extends StatefulWidget {
 
 class _TicketsScreenState extends State<TicketsScreen> {
   int get _currentNavIndex => widget.queueMode ? 2 : 1;
-  int _selectedTab = 0; // 0 = Ativos, 1 = Resolvidos
+  int _selectedTab = 0; // 0 = Ativos, 1 = Encerrados
+  late QueueFilter _queueFilter;
 
   List<TicketItem> _tickets = [];
   bool _loading = BackendConfig.isConfigured;
@@ -68,6 +75,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
   @override
   void initState() {
     super.initState();
+    _queueFilter = widget.initialQueueFilter ?? QueueFilter.allActive;
     if (BackendConfig.isConfigured) {
       _loadTickets();
     } else {
@@ -85,7 +93,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     });
     try {
       final rows = widget.queueMode
-          ? await _repository.listQueue()
+          ? await _repository.listQueue(filter: _queueFilter)
           : await _repository.listOwnTickets();
       if (mounted) {
         setState(() => _tickets = rows.map(_ticketFromRow).toList());
@@ -99,6 +107,19 @@ class _TicketsScreenState extends State<TicketsScreen> {
     }
   }
 
+  List<QueueFilter> get _queueFilters => [
+    QueueFilter.allActive,
+    QueueFilter.assignedToMe,
+    QueueFilter.awaitingAssignment,
+    QueueFilter.closedByMe,
+  ];
+
+  Future<void> _selectQueueFilter(QueueFilter filter) async {
+    if (_queueFilter == filter || _loading) return;
+    setState(() => _queueFilter = filter);
+    await _loadTickets();
+  }
+
   TicketItem _ticketFromRow(Map<String, dynamic> row) {
     final createdAt = DateTime.tryParse(row['criado_em'] as String? ?? '');
     return TicketItem(
@@ -106,14 +127,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
       title: row['titulo'] as String,
       description: row['descricao'] as String,
       category: row['categoria'] as String? ?? 'outro_ti',
-      status: switch (row['estado']) {
-        'em_analise' => TicketStatus.inAnalysis,
-        'em_andamento' => TicketStatus.inProgress,
-        'aguardando_aprovacao' => TicketStatus.awaitingApproval,
-        'resolvido' => TicketStatus.resolved,
-        _ => TicketStatus.open,
-      },
+      status: TicketStatus.fromDatabase(row['estado']),
       timeText: _relativeTime(createdAt),
+      requesterName: row['requerente_nome'] as String?,
+      requesterDepartment: row['requerente_departamento'] as String?,
     );
   }
 
@@ -180,11 +197,21 @@ class _TicketsScreenState extends State<TicketsScreen> {
         context,
         MaterialPageRoute(builder: (context) => const CompanySettingsScreen()),
       );
+    } else if (index == 5 && widget.canAccessQueue) {
+      Navigator.pushReplacement<void, void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ProjectsScreen(
+            isAdmin: widget.isAdmin,
+            canAccessQueue: widget.canAccessQueue,
+          ),
+        ),
+      );
     }
   }
 
-  void _showTicketDetails(TicketItem ticket) {
-    Navigator.push(
+  Future<void> _showTicketDetails(TicketItem ticket) async {
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (context) => TicketDetailScreen(
@@ -195,6 +222,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
         ),
       ),
     );
+    if (mounted && widget.queueMode) await _loadTickets();
   }
 
   @override
@@ -202,28 +230,31 @@ class _TicketsScreenState extends State<TicketsScreen> {
     final isDesktop = MediaQuery.of(context).size.width > 768;
 
     // Filtra tickets conforme a aba selecionada
-    final filteredTickets = widget.queueMode || _selectedTab == 0
-        ? _tickets.where((t) => t.status != TicketStatus.resolved).toList()
-        : _tickets.where((t) => t.status == TicketStatus.resolved).toList();
+    final filteredTickets = widget.queueMode
+        ? _tickets
+        : _selectedTab == 0
+        ? _tickets.where((t) => !t.status.isClosed).toList()
+        : _tickets.where((t) => t.status.isClosed).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: _currentNavIndex,
         showCompanyTab: widget.isAdmin,
         showQueueTab: widget.canAccessQueue,
+        showProjectsTab: widget.canAccessQueue,
         onTap: _handleNavTap,
       ),
       floatingActionButton: isDesktop || widget.queueMode
           ? null
           : FloatingActionButton(
               onPressed: _openAiTriage,
-              backgroundColor: AppColors.primaryButton,
+              backgroundColor: context.appPalette.primary,
               foregroundColor: Colors.white,
               elevation: 8,
               shape: const CircleBorder(),
-              child: const Icon(Icons.add_rounded, size: 30),
+              child: Icon(Icons.add_rounded, size: 30),
             ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -243,15 +274,18 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   _buildHeaderSection(isDesktop),
                   const SizedBox(height: 18),
 
-                  // 2. Abas de Filtro (Ativos / Resolvidos)
-                  if (!widget.queueMode) ...[
+                  // 2. Abas de Filtro (Ativos / Encerrados)
+                  if (widget.queueMode) ...[
+                    _buildQueueFilters(),
+                    const SizedBox(height: 20),
+                  ] else ...[
                     _buildFilterTabs(),
                     const SizedBox(height: 20),
                   ],
 
                   // 3. Grid / Lista de Chamados
                   if (_loading)
-                    const Center(child: CircularProgressIndicator())
+                    Center(child: CircularProgressIndicator())
                   else if (_loadError != null)
                     _buildLoadError()
                   else if (filteredTickets.isEmpty)
@@ -260,13 +294,12 @@ class _TicketsScreenState extends State<TicketsScreen> {
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                            mainAxisExtent: 220,
-                          ),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        mainAxisExtent: widget.queueMode ? 286 : 220,
+                      ),
                       itemCount: filteredTickets.length,
                       itemBuilder: (context, index) {
                         return _buildTicketCard(filteredTickets[index]);
@@ -297,7 +330,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
   /// TopAppBar com logotipo e avatar de acesso rápido
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: AppColors.surface.withValues(alpha: 0.85),
+      backgroundColor: context.appPalette.surface.withValues(alpha: 0.85),
       elevation: 0,
       centerTitle: false,
       title: Row(
@@ -308,7 +341,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: context.appPalette.brandTitle.withValues(alpha: 0.35),
                 width: 1.0,
               ),
               gradient: const RadialGradient(
@@ -318,24 +351,24 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
               ],
             ),
-            child: const Center(
+            child: Center(
               child: Icon(
                 Icons.terminal_rounded,
                 size: 18,
-                color: AppColors.brandTitle,
+                color: context.appPalette.brandTitle,
               ),
             ),
           ),
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: AppTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
           ),
         ],
       ),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(color: const Color(0x1AFFFFFF), height: 1.0),
+        child: Container(color: context.appPalette.cardBorder, height: 1.0),
       ),
     );
   }
@@ -355,7 +388,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 style: GoogleFonts.sora(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textWhite,
+                  color: context.appPalette.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -366,7 +399,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                     : 'Abra e acompanhe os chamados criados por você.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textGray,
+                  color: context.appPalette.textSecondary,
                 ),
               ),
             ],
@@ -375,7 +408,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
         if (isDesktop && !widget.queueMode)
           ElevatedButton.icon(
             onPressed: _openAiTriage,
-            icon: const Icon(Icons.add_rounded, size: 18),
+            icon: Icon(Icons.add_rounded, size: 18),
             label: Text(
               'Novo Chamado',
               style: GoogleFonts.inter(
@@ -384,7 +417,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryButton,
+              backgroundColor: context.appPalette.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               shape: RoundedRectangleBorder(
@@ -398,12 +431,89 @@ class _TicketsScreenState extends State<TicketsScreen> {
     );
   }
 
-  /// Abas de Filtro: Ativos | Resolvidos
+  Widget _buildQueueFilters() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.appPalette.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.appPalette.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Organizar fila', style: context.appTextStyles.fieldLabel),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _queueFilters
+                  .map(
+                    (filter) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        selected: _queueFilter == filter,
+                        onSelected: _loading
+                            ? null
+                            : (_) => _selectQueueFilter(filter),
+                        showCheckmark: false,
+                        avatar: Icon(
+                          _queueFilterIcon(filter),
+                          size: 17,
+                          color: _queueFilter == filter
+                              ? Colors.white
+                              : context.appPalette.textSecondary,
+                        ),
+                        label: Text(filter.label),
+                        labelStyle: GoogleFonts.inter(
+                          color: _queueFilter == filter
+                              ? Colors.white
+                              : context.appPalette.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        selectedColor: context.appPalette.primary,
+                        backgroundColor: context.appPalette.surfaceContainer,
+                        side: BorderSide(
+                          color: _queueFilter == filter
+                              ? context.appPalette.primary
+                              : context.appPalette.cardBorder,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ),
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: Text(
+              _queueFilter.description,
+              key: ValueKey(_queueFilter),
+              style: context.appTextStyles.screenSubtitle.copyWith(
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _queueFilterIcon(QueueFilter filter) => switch (filter) {
+    QueueFilter.allActive => Icons.view_list_outlined,
+    QueueFilter.assignedToMe => Icons.assignment_ind_outlined,
+    QueueFilter.awaitingAssignment => Icons.move_to_inbox_outlined,
+    QueueFilter.closedByMe => Icons.task_alt_rounded,
+  };
+
+  /// Abas de Filtro: Ativos | Encerrados
   Widget _buildFilterTabs() {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: Color(0x1AFFFFFF), width: 1.0),
+          bottom: BorderSide(color: context.appPalette.cardBorder, width: 1.0),
         ),
       ),
       child: Row(
@@ -420,7 +530,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 border: Border(
                   bottom: BorderSide(
                     color: _selectedTab == 0
-                        ? AppColors.brandTitle
+                        ? context.appPalette.brandTitle
                         : Colors.transparent,
                     width: 2.0,
                   ),
@@ -434,15 +544,15 @@ class _TicketsScreenState extends State<TicketsScreen> {
                       ? FontWeight.w700
                       : FontWeight.w500,
                   color: _selectedTab == 0
-                      ? AppColors.brandTitle
-                      : AppColors.textGray,
+                      ? context.appPalette.brandTitle
+                      : context.appPalette.textSecondary,
                 ),
               ),
             ),
           ),
           const SizedBox(width: 8),
 
-          // Aba Resolvidos
+          // Aba Encerrados
           GestureDetector(
             onTap: () => setState(() => _selectedTab = 1),
             child: Container(
@@ -454,22 +564,22 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 border: Border(
                   bottom: BorderSide(
                     color: _selectedTab == 1
-                        ? AppColors.brandTitle
+                        ? context.appPalette.brandTitle
                         : Colors.transparent,
                     width: 2.0,
                   ),
                 ),
               ),
               child: Text(
-                'Resolvidos',
+                'Encerrados',
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: _selectedTab == 1
                       ? FontWeight.w700
                       : FontWeight.w500,
                   color: _selectedTab == 1
-                      ? AppColors.brandTitle
-                      : AppColors.textGray,
+                      ? context.appPalette.brandTitle
+                      : context.appPalette.textSecondary,
                 ),
               ),
             ),
@@ -483,34 +593,33 @@ class _TicketsScreenState extends State<TicketsScreen> {
   Widget _buildTicketCard(TicketItem ticket) {
     Color indicatorColor;
     switch (ticket.status) {
-      case TicketStatus.inAnalysis:
-        indicatorColor = const Color(0xFFC3F400);
-        break;
-      case TicketStatus.open:
+      case TicketStatus.newTicket:
         indicatorColor = ticket.isCriticalSla
-            ? AppColors.error
-            : AppColors.primaryButton;
+            ? context.appPalette.error
+            : context.appPalette.primary;
         break;
       case TicketStatus.inProgress:
-        indicatorColor = AppColors.primaryButton;
+        indicatorColor = context.appPalette.primary;
         break;
-      case TicketStatus.awaitingApproval:
+      case TicketStatus.solved:
         indicatorColor = const Color(0xFFFFD166);
         break;
-      case TicketStatus.resolved:
-        indicatorColor = const Color(0x33FFFFFF);
+      case TicketStatus.closed:
+        indicatorColor = context.appPalette.textSecondary.withValues(
+          alpha: 0.45,
+        );
         break;
     }
 
-    final isResolved = ticket.status == TicketStatus.resolved;
+    final isClosed = ticket.status.isClosed;
 
     return GestureDetector(
       onTap: () => _showTicketDetails(ticket),
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLow,
+          color: context.appPalette.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14.0),
-          border: Border.all(color: AppColors.cardBorder, width: 1.0),
+          border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33000000),
@@ -549,7 +658,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textGray,
+                                color: context.appPalette.textSecondary,
                               ),
                             ),
                             _buildStatusBadge(ticket.status),
@@ -561,7 +670,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.brandTitle,
+                            color: context.appPalette.brandTitle,
                             letterSpacing: 0.6,
                           ),
                         ),
@@ -573,13 +682,15 @@ class _TicketsScreenState extends State<TicketsScreen> {
                           style: GoogleFonts.sora(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isResolved
-                                ? AppColors.textWhite.withValues(alpha: 0.6)
-                                : AppColors.textWhite,
-                            decoration: isResolved
+                            color: isClosed
+                                ? context.appPalette.textPrimary.withValues(
+                                    alpha: 0.6,
+                                  )
+                                : context.appPalette.textPrimary,
+                            decoration: isClosed
                                 ? TextDecoration.lineThrough
                                 : null,
-                            decorationColor: Colors.white38,
+                            decorationColor: context.appPalette.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -592,20 +703,27 @@ class _TicketsScreenState extends State<TicketsScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             height: 1.35,
-                            color: AppColors.textGray,
+                            color: context.appPalette.textSecondary,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (widget.queueMode) ...[
+                          const SizedBox(height: 10),
+                          _buildRequesterDetails(ticket),
+                        ],
                       ],
                     ),
 
                     // Rodapé do Card: SLA / Tempo + Botão "Ver chamado"
                     Container(
                       padding: const EdgeInsets.only(top: 12.0),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         border: Border(
-                          top: BorderSide(color: Color(0x0FFFFFFF), width: 1.0),
+                          top: BorderSide(
+                            color: context.appPalette.cardBorder,
+                            width: 1.0,
+                          ),
                         ),
                       ),
                       child: Row(
@@ -616,15 +734,15 @@ class _TicketsScreenState extends State<TicketsScreen> {
                               Icon(
                                 ticket.isCriticalSla
                                     ? Icons.priority_high_rounded
-                                    : (isResolved
+                                    : (isClosed
                                           ? Icons.check_circle_rounded
                                           : Icons.schedule_rounded),
                                 size: 15,
                                 color: ticket.isCriticalSla
-                                    ? AppColors.error
-                                    : (isResolved
-                                          ? const Color(0xFFC3F400)
-                                          : AppColors.textGray),
+                                    ? context.appPalette.error
+                                    : (isClosed
+                                          ? context.appPalette.success
+                                          : context.appPalette.textSecondary),
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -633,10 +751,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: ticket.isCriticalSla
-                                      ? AppColors.error
-                                      : (isResolved
-                                            ? const Color(0xFFC3F400)
-                                            : AppColors.textGray),
+                                      ? context.appPalette.error
+                                      : (isClosed
+                                            ? context.appPalette.success
+                                            : context.appPalette.textSecondary),
                                 ),
                               ),
                             ],
@@ -646,7 +764,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                             child: ElevatedButton(
                               onPressed: () => _showTicketDetails(ticket),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryButton,
+                                backgroundColor: context.appPalette.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12.0,
@@ -680,6 +798,70 @@ class _TicketsScreenState extends State<TicketsScreen> {
     );
   }
 
+  Widget _buildRequesterDetails(TicketItem ticket) {
+    final name = ticket.requesterName?.trim();
+    final department = ticket.requesterDepartment?.trim();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: context.appPalette.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.appPalette.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.person_outline_rounded,
+                size: 15,
+                color: context.appPalette.brandTitle,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  name == null || name.isEmpty ? 'Usuário não informado' : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.appTextStyles.fieldLabel.copyWith(
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Icon(
+                Icons.apartment_rounded,
+                size: 15,
+                color: context.appPalette.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  department == null || department.isEmpty
+                      ? 'Departamento não informado'
+                      : department,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: context.appPalette.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Badge de Status com cor e ponto luminoso
   Widget _buildStatusBadge(TicketStatus status) {
     Color bg;
@@ -688,35 +870,29 @@ class _TicketsScreenState extends State<TicketsScreen> {
     String label;
 
     switch (status) {
-      case TicketStatus.inAnalysis:
-        bg = const Color(0x26C3F400);
-        border = const Color(0x4DC3F400);
-        text = const Color(0xFFC3F400);
-        label = 'Em análise';
-        break;
-      case TicketStatus.open:
-        bg = const Color(0x26FFB4AB);
-        border = const Color(0x4DFFB4AB);
-        text = const Color(0xFFFFB4AB);
-        label = 'Aberto';
+      case TicketStatus.newTicket:
+        text = context.appPalette.error;
+        bg = text.withValues(alpha: 0.12);
+        border = text.withValues(alpha: 0.3);
+        label = status.label;
         break;
       case TicketStatus.inProgress:
-        bg = const Color(0x260066FF);
-        border = const Color(0x4D0066FF);
-        text = AppColors.brandTitle;
-        label = 'Em Progresso';
+        text = context.appPalette.primary;
+        bg = text.withValues(alpha: 0.12);
+        border = text.withValues(alpha: 0.3);
+        label = status.label;
         break;
-      case TicketStatus.awaitingApproval:
+      case TicketStatus.solved:
         bg = const Color(0x26FFD166);
         border = const Color(0x4DFFD166);
         text = const Color(0xFFFFD166);
-        label = 'Aguardando aprovação';
+        label = status.label;
         break;
-      case TicketStatus.resolved:
-        bg = const Color(0x1AE2E2E6);
-        border = const Color(0x33E2E2E6);
-        text = const Color(0xFFE2E2E6);
-        label = 'Resolvido';
+      case TicketStatus.closed:
+        text = context.appPalette.textSecondary;
+        bg = text.withValues(alpha: 0.1);
+        border = text.withValues(alpha: 0.2);
+        label = status.label;
         break;
     }
 
@@ -730,7 +906,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (status != TicketStatus.resolved) ...[
+          if (!status.isClosed) ...[
             Container(
               width: 5,
               height: 5,
@@ -756,19 +932,19 @@ class _TicketsScreenState extends State<TicketsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.appPalette.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_off_rounded,
             size: 42,
-            color: AppColors.textGray,
+            color: context.appPalette.textSecondary,
           ),
           const SizedBox(height: 12),
-          Text(_loadError!, style: AppTextStyles.screenSubtitle),
+          Text(_loadError!, style: context.appTextStyles.screenSubtitle),
           const SizedBox(height: 10),
           TextButton(
             onPressed: BackendConfig.isConfigured ? _loadTickets : null,
@@ -781,28 +957,49 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
   /// Estado Vazio
   Widget _buildEmptyState() {
+    final (icon, message) = widget.queueMode
+        ? switch (_queueFilter) {
+            QueueFilter.allActive => (
+              Icons.inbox_outlined,
+              'Nenhum chamado ativo na fila da empresa.',
+            ),
+            QueueFilter.assignedToMe => (
+              Icons.assignment_ind_outlined,
+              'Você não possui atendimentos ativos atribuídos.',
+            ),
+            QueueFilter.awaitingAssignment => (
+              Icons.task_alt_rounded,
+              'Todos os chamados novos já possuem responsável.',
+            ),
+            QueueFilter.closedByMe => (
+              Icons.fact_check_outlined,
+              'Nenhuma solução sua foi aprovada até o momento.',
+            ),
+          }
+        : _selectedTab == 0
+        ? (Icons.inbox_rounded, 'Nenhum chamado ativo no momento.')
+        : (
+            Icons.check_circle_outline_rounded,
+            'Nenhum chamado encerrado encontrado.',
+          );
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48.0, horizontal: 24.0),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.appPalette.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         children: [
-          Icon(
-            _selectedTab == 0
-                ? Icons.inbox_rounded
-                : Icons.check_circle_outline_rounded,
-            size: 48,
-            color: AppColors.textGray,
-          ),
+          Icon(icon, size: 48, color: context.appPalette.textSecondary),
           const SizedBox(height: 12),
           Text(
-            _selectedTab == 0
-                ? 'Nenhum chamado ativo no momento.'
-                : 'Nenhum chamado resolvido encontrado.',
-            style: GoogleFonts.inter(fontSize: 14, color: AppColors.textGray),
+            message,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: context.appPalette.textSecondary,
+            ),
           ),
         ],
       ),

@@ -4,11 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/backend/backend_action.dart';
 import '../../core/backend/backend_config.dart';
 import '../../core/backend/onsupport_repository.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/constants/support_areas.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../profile/profile_screen.dart';
+import '../projects/projects_screen.dart';
 import '../tickets/tickets_screen.dart';
 
 class UserManagementScreen extends StatefulWidget {
@@ -31,10 +32,12 @@ class _UserManagementScreenState extends State<UserManagementScreen>
 
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _supportAreaCatalog = SupportAreas.values
-      .map((code) => <String, dynamic>{
-        'codigo': code,
-        'nome': SupportAreas.label(code),
-      })
+      .map(
+        (code) => <String, dynamic>{
+          'codigo': code,
+          'nome': SupportAreas.label(code),
+        },
+      )
       .toList(growable: false);
   String _selectedFilter = 'Todos';
   String? _loadError;
@@ -124,14 +127,17 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   Future<void> _chooseRole(Map<String, dynamic> member) async {
     final selectedRole = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.cardBackground,
+      backgroundColor: context.appPalette.cardBackground,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Alterar tipo de acesso', style: AppTextStyles.screenTitle),
+              Text(
+                'Alterar tipo de acesso',
+                style: context.appTextStyles.screenTitle,
+              ),
               const SizedBox(height: 8),
               _roleOption(
                 context,
@@ -181,7 +187,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     final selected = currentAreas.toSet();
     return showModalBottomSheet<List<String>>(
       context: context,
-      backgroundColor: AppColors.cardBackground,
+      backgroundColor: context.appPalette.cardBackground,
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => SafeArea(
@@ -193,37 +199,39 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                 children: [
                   Text(
                     'Áreas de atuação do técnico',
-                    style: AppTextStyles.screenTitle,
+                    style: context.appTextStyles.screenTitle,
                   ),
                   const SizedBox(height: 5),
                   Text(
                     'Selecione todas as filas que este técnico poderá atender.',
-                    style: AppTextStyles.screenSubtitle,
+                    style: context.appTextStyles.screenSubtitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
                   Expanded(
                     child: ListView(
-                      children: _supportAreaCatalog.map((area) {
-                        final code = area['codigo'] as String;
-                        final checked = selected.contains(code);
-                        return CheckboxListTile(
-                          value: checked,
-                          activeColor: AppColors.primaryButton,
-                          checkColor: Colors.white,
-                          title: Text(
-                            area['nome'] as String? ?? code,
-                            style: AppTextStyles.inputText,
-                          ),
-                          onChanged: (value) => setModalState(() {
-                            if (value == true) {
-                              selected.add(code);
-                            } else {
-                              selected.remove(code);
-                            }
-                          }),
-                        );
-                      }).toList(growable: false),
+                      children: _supportAreaCatalog
+                          .map((area) {
+                            final code = area['codigo'] as String;
+                            final checked = selected.contains(code);
+                            return CheckboxListTile(
+                              value: checked,
+                              activeColor: context.appPalette.primary,
+                              checkColor: Colors.white,
+                              title: Text(
+                                area['nome'] as String? ?? code,
+                                style: context.appTextStyles.inputText,
+                              ),
+                              onChanged: (value) => setModalState(() {
+                                if (value == true) {
+                                  selected.add(code);
+                                } else {
+                                  selected.remove(code);
+                                }
+                              }),
+                            );
+                          })
+                          .toList(growable: false),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -279,9 +287,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   }
 
   Future<void> _chooseAreas(Map<String, dynamic> member) async {
-    final areas = await _selectSupportAreas(
-      currentAreas: _memberAreas(member),
-    );
+    final areas = await _selectSupportAreas(currentAreas: _memberAreas(member));
     if (areas == null || !mounted) return;
     await _review(
       member,
@@ -300,12 +306,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       await _chooseAreas(member);
       return;
     }
-    await _review(
-      member,
-      status: 'ativo',
-      role: role,
-      supportAreas: areas,
-    );
+    await _review(member, status: 'ativo', role: role, supportAreas: areas);
   }
 
   Widget _roleOption(
@@ -315,9 +316,12 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     IconData icon,
   ) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.brandTitle),
-      title: Text(label, style: AppTextStyles.inputText),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.textGray),
+      leading: Icon(icon, color: context.appPalette.brandTitle),
+      title: Text(label, style: context.appTextStyles.inputText),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: context.appPalette.textSecondary,
+      ),
       onTap: () => Navigator.pop(context, value),
     );
   }
@@ -326,11 +330,12 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   Widget build(BuildContext context) {
     final members = _visibleMembers;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
       bottomNavigationBar: AppBottomNavBar(
         showCompanyTab: true,
         showQueueTab: true,
+        showProjectsTab: true,
         currentIndex: _currentNavIndex,
         onTap: (index) {
           if (index == _currentNavIndex && Navigator.canPop(context)) {
@@ -356,6 +361,14 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                     const ProfileScreen(isAdmin: true, canAccessQueue: true),
               ),
             );
+          } else if (index == 5) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const ProjectsScreen(isAdmin: true, canAccessQueue: true),
+              ),
+            );
           }
         },
       ),
@@ -373,12 +386,14 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                     children: [
                       Text(
                         'Gestão de Usuários',
-                        style: AppTextStyles.screenTitle.copyWith(fontSize: 24),
+                        style: context.appTextStyles.screenTitle.copyWith(
+                          fontSize: 24,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Gerencie acessos e permissões no sistema.',
-                        style: AppTextStyles.screenSubtitle,
+                        style: context.appTextStyles.screenSubtitle,
                       ),
                       const SizedBox(height: 18),
                       _buildSearchBar(),
@@ -386,7 +401,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                       _buildFilterChips(),
                       const SizedBox(height: 24),
                       if (_loading)
-                        const Center(child: CircularProgressIndicator())
+                        Center(child: CircularProgressIndicator())
                       else if (_loadError != null)
                         _buildMessage(_loadError!, retry: _loadMembers)
                       else if (members.isEmpty)
@@ -407,21 +422,21 @@ class _UserManagementScreenState extends State<UserManagementScreen>
 
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.appPalette.surface,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'OnSupport',
-            style: AppTextStyles.brandLogo.copyWith(fontSize: 18),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 18),
           ),
-          const Text(
+          Text(
             'CENTRO DE COMANDO',
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.6,
-              color: Color(0x99B3C5FF),
+              color: context.appPalette.brandTitle.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -430,7 +445,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
         IconButton(
           tooltip: 'Atualizar',
           onPressed: _loading ? null : _loadMembers,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icon(Icons.refresh_rounded),
         ),
       ],
     );
@@ -440,13 +455,16 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     return TextField(
       controller: _searchController,
       onChanged: (_) => setState(() {}),
-      style: AppTextStyles.inputText,
+      style: context.appTextStyles.inputText,
       decoration: InputDecoration(
         hintText: 'Buscar por nome ou e-mail...',
-        hintStyle: AppTextStyles.inputPlaceholder,
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textGray),
+        hintStyle: context.appTextStyles.inputPlaceholder,
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          color: context.appPalette.textSecondary,
+        ),
         filled: true,
-        fillColor: AppColors.cardBackground,
+        fillColor: context.appPalette.cardBackground,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -464,16 +482,18 @@ class _UserManagementScreenState extends State<UserManagementScreen>
               label: Text(filter),
               selected: selected,
               onSelected: (_) => setState(() => _selectedFilter = filter),
-              selectedColor: AppColors.primaryButton.withValues(alpha: 0.25),
-              backgroundColor: AppColors.cardBackground,
+              selectedColor: context.appPalette.primary.withValues(alpha: 0.25),
+              backgroundColor: context.appPalette.cardBackground,
               labelStyle: TextStyle(
-                color: selected ? AppColors.brandTitle : AppColors.textGray,
+                color: selected
+                    ? context.appPalette.brandTitle
+                    : context.appPalette.textSecondary,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
               side: BorderSide(
                 color: selected
-                    ? AppColors.primaryButton
-                    : AppColors.cardBorder,
+                    ? context.appPalette.primary
+                    : context.appPalette.cardBorder,
               ),
             ),
           );
@@ -486,13 +506,13 @@ class _UserManagementScreenState extends State<UserManagementScreen>
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: context.appPalette.cardBackground,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         children: [
-          Text(message, style: AppTextStyles.screenSubtitle),
+          Text(message, style: context.appTextStyles.screenSubtitle),
           if (retry != null) ...[
             const SizedBox(height: 10),
             TextButton(onPressed: retry, child: const Text('TENTAR NOVAMENTE')),
@@ -518,12 +538,14 @@ class _UserManagementScreenState extends State<UserManagementScreen>
         .join();
 
     return Card(
-      color: AppColors.cardBackground,
+      color: context.appPalette.cardBackground,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: pending ? const Color(0xFFFFB59D) : AppColors.cardBorder,
+          color: pending
+              ? context.appPalette.error
+              : context.appPalette.cardBorder,
         ),
       ),
       child: Padding(
@@ -533,10 +555,10 @@ class _UserManagementScreenState extends State<UserManagementScreen>
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: const Color(0xFF1E2023),
+                  backgroundColor: context.appPalette.surfaceContainer,
                   child: Text(
                     initials,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: context.appPalette.textPrimary),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -546,9 +568,11 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                     children: [
                       Text(
                         name,
-                        style: AppTextStyles.screenTitle.copyWith(fontSize: 16),
+                        style: context.appTextStyles.screenTitle.copyWith(
+                          fontSize: 16,
+                        ),
                       ),
-                      Text(email, style: AppTextStyles.screenSubtitle),
+                      Text(email, style: context.appTextStyles.screenSubtitle),
                     ],
                   ),
                 ),
@@ -599,17 +623,19 @@ class _UserManagementScreenState extends State<UserManagementScreen>
               runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                _badge(_roleLabel(role), AppColors.brandTitle),
+                _badge(_roleLabel(role), context.appPalette.brandTitle),
                 if (role == 'tecnico')
                   ...supportAreas.map(
                     (area) => _badge(
                       _supportAreaLabel(area),
-                      const Color(0xFF74D7FF),
+                      context.appPalette.link,
                     ),
                   ),
                 _badge(
                   _statusLabel(status),
-                  blocked ? const Color(0xFFFFB4AB) : const Color(0xFFC3F400),
+                  blocked
+                      ? context.appPalette.error
+                      : context.appPalette.success,
                 ),
               ],
             ),
@@ -632,14 +658,14 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: isSubmitting ? null : () => _approve(member),
-                    icon: const Icon(Icons.check_rounded, size: 18),
+                    icon: Icon(Icons.check_rounded, size: 18),
                     label: const Text('APROVAR'),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Alterar tipo antes de aprovar',
                     onPressed: isSubmitting ? null : () => _chooseRole(member),
-                    icon: const Icon(Icons.manage_accounts_outlined),
+                    icon: Icon(Icons.manage_accounts_outlined),
                   ),
                 ],
               ),

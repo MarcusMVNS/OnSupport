@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
+import '../core/theme/app_palette.dart';
 import '../core/constants/app_text_styles.dart';
+import 'company_logo.dart';
 
 /// Barra superior compartilhada do OnSupport (TopAppBar).
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -16,10 +17,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       height: preferredSize.height,
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.85),
-        border: const Border(
+        color: context.appPalette.surface.withValues(alpha: 0.85),
+        border: Border(
           bottom: BorderSide(
-            color: Color(0x1AFFFFFF), // border-white/10
+            color: context.appPalette.cardBorder,
             width: 1.0,
           ),
         ),
@@ -38,34 +39,19 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             // Logo com avatar tecnológico
             Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      width: 1.0,
-                    ),
-                    gradient: const RadialGradient(
-                      colors: [Color(0xFF0066FF), Color(0xFF001849)],
-                    ),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.auto_awesome,
-                      size: 16,
-                      color: AppColors.brandTitle,
-                    ),
+                CompanyLogo(
+                  size: 32,
+                  borderRadius: BorderRadius.circular(9),
+                  fallback: Icon(
+                    Icons.auto_awesome,
+                    size: 16,
+                    color: context.appPalette.brandTitle,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   'OnSupport',
-                  style: AppTextStyles.brandLogo.copyWith(fontSize: 20),
+                  style: context.appTextStyles.brandLogo.copyWith(fontSize: 20),
                 ),
               ],
             ),

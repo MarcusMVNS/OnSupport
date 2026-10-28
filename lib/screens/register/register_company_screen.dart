@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/backend/backend_action.dart';
-
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../widgets/app_text_field.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 import '../login/login_screen.dart';
 
 /// Tela de Cadastro de Empresa (Registrar Empresa e Super-Admin) do OnSupport.
@@ -28,6 +28,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
 
   bool _obscurePassword = true;
   bool _agreeToTerms = false;
+  String? _createdCompanyCode;
 
   Future<void> _register() async {
     if (!_agreeToTerms ||
@@ -42,7 +43,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
       return;
     }
     await runBackendAction((repository) async {
-      await repository.registerCompany(
+      final result = await repository.registerCompany(
         companyName: _companyNameController.text,
         corporateEmail: _corporateEmailController.text,
         fullName: _adminNameController.text,
@@ -51,15 +52,23 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
       );
       await repository.signOut();
       if (!mounted) return;
-      showBackendSuccess(
-        'Empresa criada. Confirme seu e-mail; no primeiro acesso, deixe o código da empresa em branco.',
-      );
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
+      setState(() => _createdCompanyCode = result.companyCode);
     });
+  }
+
+  Future<void> _copyCompanyCode() async {
+    final companyCode = _createdCompanyCode;
+    if (companyCode == null) return;
+    await Clipboard.setData(ClipboardData(text: companyCode));
+    if (mounted) showBackendSuccess('Código da empresa copiado.');
+  }
+
+  void _goToLogin() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
   }
 
   @override
@@ -74,8 +83,11 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_createdCompanyCode != null) {
+      return _buildCompanyCreated();
+    }
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appPalette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -91,9 +103,9 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                 vertical: 32.0,
               ),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: context.appPalette.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: AppColors.cardBorder, width: 1.0),
+                border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -109,7 +121,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   // Logo OnSupport
                   Text(
                     'OnSupport',
-                    style: AppTextStyles.brandLogo,
+                    style: context.appTextStyles.brandLogo,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -117,13 +129,13 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   // Título e Subtítulo
                   Text(
                     'Cadastro de Empresa',
-                    style: AppTextStyles.screenTitle,
+                    style: context.appTextStyles.screenTitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Configure sua conta organizacional principal.',
-                    style: AppTextStyles.screenSubtitle,
+                    style: context.appTextStyles.screenSubtitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -193,7 +205,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
                         size: 20,
-                        color: AppColors.textGray,
+                        color: context.appPalette.textSecondary,
                       ),
                       onPressed: () {
                         setState(() {
@@ -213,10 +225,10 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                         height: 24,
                         child: Checkbox(
                           value: _agreeToTerms,
-                          activeColor: AppColors.primaryButton,
+                          activeColor: context.appPalette.primary,
                           checkColor: Colors.white,
-                          side: const BorderSide(
-                            color: AppColors.inputBorder,
+                          side: BorderSide(
+                            color: context.appPalette.inputBorder,
                             width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
@@ -240,7 +252,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                           child: Text.rich(
                             TextSpan(
                               text: 'Eu concordo com os ',
-                              style: AppTextStyles.footerLabel.copyWith(
+                              style: context.appTextStyles.footerLabel.copyWith(
                                 fontSize: 12.0,
                                 height: 1.3,
                               ),
@@ -248,7 +260,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                                 TextSpan(
                                   text: 'Termos de Uso',
                                   style: TextStyle(
-                                    color: AppColors.brandTitle,
+                                    color: context.appPalette.brandTitle,
                                     decoration: TextDecoration.underline,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -284,12 +296,12 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                       child: Text.rich(
                         TextSpan(
                           text: 'Já possui registro? ',
-                          style: AppTextStyles.footerLabel,
+                          style: context.appTextStyles.footerLabel,
                           children: [
                             TextSpan(
                               text: 'Voltar ao Login',
-                              style: AppTextStyles.footerLabel.copyWith(
-                                color: AppColors.brandTitle,
+                              style: context.appTextStyles.footerLabel.copyWith(
+                                color: context.appPalette.brandTitle,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -308,14 +320,126 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
     );
   }
 
+  Widget _buildCompanyCreated() {
+    final palette = context.appPalette;
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxWidth: 460),
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                color: palette.cardBackground,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: palette.cardBorder),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: palette.primary.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.check_rounded,
+                      color: palette.primary,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Empresa criada com sucesso',
+                    style: context.appTextStyles.screenTitle,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Guarde este código. Ele será obrigatório para o login do super-admin e para o cadastro dos demais usuários.',
+                    style: context.appTextStyles.screenSubtitle,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.inputBackground,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: palette.inputBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'CÓDIGO DA EMPRESA',
+                          style: context.appTextStyles.sectionHeader,
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          _createdCompanyCode!,
+                          key: const Key('created-company-code'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _copyCompanyCode,
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('COPIAR CÓDIGO'),
+                  ),
+                  const SizedBox(height: 16),
+                  AppPrimaryButton(
+                    label: 'IR PARA O LOGIN',
+                    icon: Icons.login_rounded,
+                    onPressed: _goToLogin,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Se a confirmação de e-mail estiver ativada, confirme sua conta antes de entrar.',
+                    style: context.appTextStyles.footerLabel,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'No primeiro acesso, conclua seu perfil e os dados obrigatórios da empresa.',
+                    style: context.appTextStyles.footerLabel,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Cabeçalho de seção com linha divisória sutil
   Widget _buildSectionHeader(String title) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTextStyles.sectionHeader),
+        Text(title, style: context.appTextStyles.sectionHeader),
         const SizedBox(height: 6),
-        Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+        Container(height: 1, color: context.appPalette.cardBorder),
       ],
     );
   }
@@ -324,9 +448,9 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
   Widget _buildFieldLabel(IconData icon, String label) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.textLabel),
+        Icon(icon, size: 16, color: context.appPalette.textLabel),
         const SizedBox(width: 6),
-        Text(label, style: AppTextStyles.fieldLabel),
+        Text(label, style: context.appTextStyles.fieldLabel),
       ],
     );
   }

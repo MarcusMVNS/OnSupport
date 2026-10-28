@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/backend/backend_action.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../widgets/app_text_field.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 import '../login/login_screen.dart';
 
 enum RegistrationUserType { requester, technician }
@@ -76,7 +76,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appPalette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -88,9 +88,9 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 420),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: context.appPalette.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: AppColors.cardBorder, width: 1.0),
+                border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -114,7 +114,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              AppColors.brandTitle.withValues(alpha: 0.4),
+                              context.appPalette.brandTitle.withValues(alpha: 0.4),
                               Colors.transparent,
                             ],
                           ),
@@ -139,14 +139,14 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                               height: 48,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF1E2023),
+                                color: context.appPalette.surfaceContainer,
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.1),
+                                  color: context.appPalette.cardBorder,
                                   width: 1,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primaryButton.withValues(
+                                    color: context.appPalette.primary.withValues(
                                       alpha: 0.25,
                                     ),
                                     blurRadius: 15,
@@ -154,9 +154,9 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                                   ),
                                 ],
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.support_agent_rounded,
-                                color: AppColors.brandTitle,
+                                color: context.appPalette.brandTitle,
                                 size: 24,
                               ),
                             ),
@@ -166,8 +166,8 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           // Título OnSupport
                           Text(
                             'OnSupport',
-                            style: AppTextStyles.brandLogo.copyWith(
-                              color: AppColors.textWhite,
+                            style: context.appTextStyles.brandLogo.copyWith(
+                              color: context.appPalette.textPrimary,
                               fontSize: 30,
                             ),
                             textAlign: TextAlign.center,
@@ -177,14 +177,14 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           // Subtítulo
                           Text(
                             'Registro de Acesso ao Centro de Comando',
-                            style: AppTextStyles.screenSubtitle,
+                            style: context.appTextStyles.screenSubtitle,
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 24),
 
                           Text(
                             'Tipo de usuário',
-                            style: AppTextStyles.fieldLabel,
+                            style: context.appTextStyles.fieldLabel,
                           ),
                           const SizedBox(height: 8),
                           Row(
@@ -211,7 +211,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                             _selectedType == RegistrationUserType.technician
                                 ? 'O acesso como técnico depende da aprovação do super-admin.'
                                 : 'O requerente poderá abrir e acompanhar seus chamados.',
-                            style: AppTextStyles.screenSubtitle.copyWith(
+                            style: context.appTextStyles.screenSubtitle.copyWith(
                               fontSize: 11,
                             ),
                             textAlign: TextAlign.center,
@@ -221,16 +221,16 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           // Campo: Nome Completo
                           Text(
                             'Nome Completo',
-                            style: AppTextStyles.fieldLabel,
+                            style: context.appTextStyles.fieldLabel,
                           ),
                           const SizedBox(height: 6),
                           AppTextField(
                             placeholder: 'Jane Doe',
                             controller: _fullNameController,
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.person_outline_rounded,
                               size: 18,
-                              color: AppColors.textGray,
+                              color: context.appPalette.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -238,32 +238,32 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           // Campo: Endereço de E-mail
                           Text(
                             'Endereço de E-mail',
-                            style: AppTextStyles.fieldLabel,
+                            style: context.appTextStyles.fieldLabel,
                           ),
                           const SizedBox(height: 6),
                           AppTextField(
                             placeholder: 'agent@company.com',
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.mail_outline_rounded,
                               size: 18,
-                              color: AppColors.textGray,
+                              color: context.appPalette.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 16),
 
                           // Campo: Senha
-                          Text('Senha', style: AppTextStyles.fieldLabel),
+                          Text('Senha', style: context.appTextStyles.fieldLabel),
                           const SizedBox(height: 6),
                           AppTextField(
                             placeholder: '••••••••',
                             controller: _passwordController,
                             obscureText: _obscurePassword,
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.lock_outline_rounded,
                               size: 18,
-                              color: AppColors.textGray,
+                              color: context.appPalette.textSecondary,
                             ),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -271,7 +271,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                                     ? Icons.visibility_outlined
                                     : Icons.visibility_off_outlined,
                                 size: 20,
-                                color: AppColors.textGray,
+                                color: context.appPalette.textSecondary,
                               ),
                               onPressed: () {
                                 setState(() {
@@ -285,17 +285,17 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           // Campo: Código da Empresa
                           Text(
                             'Código da Empresa',
-                            style: AppTextStyles.fieldLabel,
+                            style: context.appTextStyles.fieldLabel,
                           ),
                           const SizedBox(height: 6),
                           AppTextField(
                             placeholder: 'ORG-XXXX',
                             controller: _companyCodeController,
                             textCapitalization: TextCapitalization.characters,
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.business_outlined,
                               size: 18,
-                              color: AppColors.textGray,
+                              color: context.appPalette.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -313,7 +313,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                             decoration: BoxDecoration(
                               border: Border(
                                 top: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.08),
+                                  color: context.appPalette.cardBorder,
                                   width: 1.0,
                                 ),
                               ),
@@ -328,13 +328,13 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                                 child: Text.rich(
                                   TextSpan(
                                     text: 'Já possui conta? ',
-                                    style: AppTextStyles.footerLabel,
+                                    style: context.appTextStyles.footerLabel,
                                     children: [
                                       TextSpan(
                                         text: 'Voltar ao Login',
-                                        style: AppTextStyles.footerLabel
+                                        style: context.appTextStyles.footerLabel
                                             .copyWith(
-                                              color: AppColors.brandTitle,
+                                              color: context.appPalette.brandTitle,
                                               fontWeight: FontWeight.w700,
                                             ),
                                       ),
@@ -377,11 +377,11 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.primaryButton.withValues(alpha: 0.18)
-                : const Color(0xFF1E2023),
+                ? context.appPalette.primary.withValues(alpha: 0.18)
+                : context.appPalette.surfaceContainer,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? AppColors.primaryButton : AppColors.inputBorder,
+              color: selected ? context.appPalette.primary : context.appPalette.inputBorder,
             ),
           ),
           child: Column(
@@ -390,14 +390,14 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
               Icon(
                 icon,
                 size: 23,
-                color: selected ? AppColors.brandTitle : AppColors.textGray,
+                color: selected ? context.appPalette.brandTitle : context.appPalette.textSecondary,
               ),
               const SizedBox(height: 6),
               FittedBox(
                 child: Text(
                   label,
-                  style: AppTextStyles.fieldLabel.copyWith(
-                    color: selected ? AppColors.textWhite : AppColors.textGray,
+                  style: context.appTextStyles.fieldLabel.copyWith(
+                    color: selected ? context.appPalette.textPrimary : context.appPalette.textSecondary,
                     fontSize: 11,
                   ),
                 ),

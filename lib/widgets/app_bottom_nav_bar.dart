@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
+import '../core/theme/app_palette.dart';
 
 /// Barra de navegação inferior (BottomNavBar) com suporte aos itens do OnSupport.
 class AppBottomNavBar extends StatelessWidget {
@@ -8,6 +8,7 @@ class AppBottomNavBar extends StatelessWidget {
   final ValueChanged<int>? onTap;
   final bool showCompanyTab;
   final bool showQueueTab;
+  final bool showProjectsTab;
 
   const AppBottomNavBar({
     super.key,
@@ -15,6 +16,7 @@ class AppBottomNavBar extends StatelessWidget {
     this.onTap,
     this.showCompanyTab = false,
     this.showQueueTab = false,
+    this.showProjectsTab = false,
   });
 
   @override
@@ -39,6 +41,13 @@ class AppBottomNavBar extends StatelessWidget {
           filledIcon: Icons.group_work_rounded,
           label: 'Fila',
         ),
+      if (showProjectsTab)
+        _NavItem(
+          logicalIndex: 5,
+          icon: Icons.folder_copy_outlined,
+          filledIcon: Icons.folder_copy_rounded,
+          label: 'Projetos',
+        ),
       _NavItem(
         logicalIndex: 3,
         icon: Icons.person_outline,
@@ -56,12 +65,9 @@ class AppBottomNavBar extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow.withValues(alpha: 0.95),
-        border: const Border(
-          top: BorderSide(
-            color: Color(0x14FFFFFF), // border-white/5
-            width: 1.0,
-          ),
+        color: context.appPalette.surfaceContainerLow.withValues(alpha: 0.95),
+        border: Border(
+          top: BorderSide(color: context.appPalette.cardBorder, width: 1.0),
         ),
         boxShadow: const [
           BoxShadow(
@@ -91,7 +97,7 @@ class AppBottomNavBar extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? AppColors.primaryButton.withValues(alpha: 0.15)
+                      ? context.appPalette.primary.withValues(alpha: 0.15)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -104,8 +110,8 @@ class AppBottomNavBar extends StatelessWidget {
                           : item.icon,
                       size: 22,
                       color: isActive
-                          ? AppColors.brandTitle
-                          : AppColors.textGray,
+                          ? context.appPalette.brandTitle
+                          : context.appPalette.textSecondary,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -116,8 +122,8 @@ class AppBottomNavBar extends StatelessWidget {
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: isActive
-                            ? AppColors.brandTitle
-                            : AppColors.textGray,
+                            ? context.appPalette.brandTitle
+                            : context.appPalette.textSecondary,
                       ),
                     ),
                   ],

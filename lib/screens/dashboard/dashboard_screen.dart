@@ -4,12 +4,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/backend_config.dart';
 import '../../core/backend/onsupport_repository.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/models/queue_filter.dart';
+import '../../core/models/ticket_status.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
+import '../projects/projects_screen.dart';
 import '../tickets/ai_chat_ticket_screen.dart';
 import '../tickets/ticket_detail_screen.dart';
 import '../tickets/tickets_screen.dart';
@@ -62,6 +65,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .toList(growable: false);
   }
 
+  List<Map<String, dynamic>> _statusDistribution() {
+    final totals = <String, int>{};
+    for (final item in _list('por_estado')) {
+      final status = item['estado'];
+      if (status is String) {
+        totals[status] = (item['total'] as num? ?? 0).toInt();
+      }
+    }
+
+    return TicketStatus.values
+        .map(
+          (status) => <String, dynamic>{
+            'estado': status.databaseValue,
+            'total': totals[status.databaseValue] ?? 0,
+          },
+        )
+        .toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -101,7 +123,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _loadDashboard();
   }
 
-  Future<void> _openTickets({bool queueMode = false}) async {
+  Future<void> _openTickets({
+    bool queueMode = false,
+    QueueFilter? queueFilter,
+  }) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -109,6 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           isAdmin: _isAdmin,
           canAccessQueue: _canAccessQueue,
           queueMode: queueMode,
+          initialQueueFilter: queueFilter,
         ),
       ),
     );
@@ -143,10 +169,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _openMetric(String? destination) {
+  void _openMetric(String? destination, String metricKey) {
     switch (destination) {
       case 'fila':
-        _openTickets(queueMode: true);
+        _openTickets(
+          queueMode: true,
+          queueFilter: switch (metricKey) {
+            'atribuidos' => QueueFilter.assignedToMe,
+            'encerrados' => QueueFilter.closedByMe,
+            _ => QueueFilter.allActive,
+          },
+        );
       case 'usuarios':
         _openUsers();
       default:
@@ -183,10 +216,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Navigator.push<void>(
         context,
         MaterialPageRoute(
-          builder: (_) => ProfileScreen(
-            isAdmin: _isAdmin,
-            canAccessQueue: _canAccessQueue,
-          ),
+          builder: (_) =>
+              ProfileScreen(isAdmin: _isAdmin, canAccessQueue: _canAccessQueue),
         ),
       ).then((_) {
         if (mounted && BackendConfig.isConfigured) {
@@ -202,6 +233,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _loadDashboard(showLoader: false);
         }
       });
+    } else if (index == 5 && _canAccessQueue) {
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ProjectsScreen(
+            isAdmin: _isAdmin,
+            canAccessQueue: _canAccessQueue,
+          ),
+        ),
+      );
     }
   }
 
@@ -209,12 +250,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width > 768;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: 0,
         showCompanyTab: _isAdmin,
         showQueueTab: _canAccessQueue,
+        showProjectsTab: _canAccessQueue,
         onTap: _handleNavTap,
       ),
       body: SafeArea(
@@ -274,29 +316,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: AppColors.surface.withValues(alpha: 0.9),
+      backgroundColor: context.appPalette.surface.withValues(alpha: 0.9),
       elevation: 0,
       title: Row(
         children: [
           Container(
             width: 32,
             height: 32,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [Color(0xFF0066FF), Color(0xFF001849)],
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.analytics_outlined,
               size: 18,
-              color: AppColors.brandTitle,
+              color: context.appPalette.brandTitle,
             ),
           ),
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: AppTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
           ),
         ],
       ),
@@ -304,7 +346,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         IconButton(
           tooltip: 'Atualizar dashboard',
           onPressed: _loading ? null : _loadDashboard,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icon(Icons.refresh_rounded),
         ),
         const SizedBox(width: 8),
       ],
@@ -322,9 +364,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final subtitle = switch (_effectiveRole) {
       UserRole.requester =>
         'Acompanhe seus chamados e as soluções que precisam da sua aprovação.',
-      UserRole.technician => areas.isEmpty
-          ? 'Acompanhe sua fila técnica e os atendimentos atribuídos a você.'
-          : 'Suas áreas: $areas',
+      UserRole.technician =>
+        areas.isEmpty
+            ? 'Acompanhe sua fila técnica e os atendimentos atribuídos a você.'
+            : 'Suas áreas: $areas',
       UserRole.admin =>
         'Visão operacional da empresa, da equipe e dos atendimentos.',
     };
@@ -340,11 +383,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: GoogleFonts.sora(
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textWhite,
+                color: context.appPalette.textPrimary,
               ),
             ),
             const SizedBox(height: 5),
-            Text(subtitle, style: AppTextStyles.screenSubtitle),
+            Text(subtitle, style: context.appTextStyles.screenSubtitle),
           ],
         );
         final periods = Wrap(
@@ -355,14 +398,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   label: Text('$days dias'),
                   selected: _periodDays == days,
                   onSelected: _loading ? null : (_) => _selectPeriod(days),
-                  selectedColor: AppColors.primaryButton.withValues(
+                  selectedColor: context.appPalette.primary.withValues(
                     alpha: 0.3,
                   ),
-                  backgroundColor: AppColors.surfaceContainer,
+                  backgroundColor: context.appPalette.surfaceContainer,
                   side: BorderSide(
                     color: _periodDays == days
-                        ? AppColors.primaryButton
-                        : AppColors.cardBorder,
+                        ? context.appPalette.primary
+                        : context.appPalette.cardBorder,
                   ),
                 ),
               )
@@ -392,12 +435,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Abrir novo chamado',
         subtitle: 'Descreva o problema para iniciar a triagem de TI.',
         icon: Icons.add_comment_rounded,
-        color: AppColors.primaryButton,
+        color: context.appPalette.primary,
         onTap: _openTriage,
       ),
       _quickAction(
         title: 'Meus tickets',
-        subtitle: 'Consulte todos os chamados abertos por você.',
+        subtitle: 'Consulte todos os seus chamados ativos.',
         icon: Icons.confirmation_number_outlined,
         color: const Color(0xFF6C7CFF),
         onTap: _openTickets,
@@ -474,10 +517,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Text(
                     title,
-                    style: AppTextStyles.screenTitle.copyWith(fontSize: 15),
+                    style: context.appTextStyles.screenTitle.copyWith(
+                      fontSize: 15,
+                    ),
                   ),
                   const SizedBox(height: 3),
-                  Text(subtitle, style: AppTextStyles.screenSubtitle),
+                  Text(subtitle, style: context.appTextStyles.screenSubtitle),
                 ],
               ),
             ),
@@ -503,10 +548,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           runSpacing: 12,
           children: metrics
               .map(
-                (metric) => SizedBox(
-                  width: width,
-                  child: _buildMetricCard(metric),
-                ),
+                (metric) =>
+                    SizedBox(width: width, child: _buildMetricCard(metric)),
               )
               .toList(growable: false),
         );
@@ -517,17 +560,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildMetricCard(Map<String, dynamic> metric) {
     final key = metric['chave'] as String? ?? '';
     final color = _metricColor(key);
-    final destination = metric['destino'] as String?;
+    final configuredDestination = metric['destino'] as String?;
+    final destination =
+        configuredDestination ??
+        (_effectiveRole == UserRole.technician && key == 'encerrados'
+            ? 'fila'
+            : null);
     return InkWell(
-      onTap: destination == null ? null : () => _openMetric(destination),
+      onTap: destination == null ? null : () => _openMetric(destination, key),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         height: 138,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLow,
+          color: context.appPalette.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: context.appPalette.cardBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,9 +586,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Icon(_metricIcon(key), color: color, size: 20),
                 const Spacer(),
                 if (destination != null)
-                  const Icon(
+                  Icon(
                     Icons.north_east_rounded,
-                    color: AppColors.textGray,
+                    color: context.appPalette.textSecondary,
                     size: 15,
                   ),
               ],
@@ -558,7 +606,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               metric['rotulo'] as String? ?? 'Indicador',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.screenSubtitle,
+              style: context.appTextStyles.screenSubtitle,
             ),
           ],
         ),
@@ -567,7 +615,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildDistributions(bool desktop) {
-    final status = _list('por_estado');
+    final status = _statusDistribution();
     final areas = _list('por_area');
     final left = _distributionCard(
       title: 'Chamados por status',
@@ -581,7 +629,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       icon: Icons.account_tree_outlined,
       items: areas,
       labelFor: (item) => item['nome'] as String? ?? 'Área',
-      colorFor: (_) => AppColors.brandTitle,
+      colorFor: (_) => context.appPalette.brandTitle,
     );
     if (!desktop) {
       return Column(children: [left, const SizedBox(height: 14), right]);
@@ -610,20 +658,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.appPalette.surfaceContainerLow,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(icon, color: AppColors.brandTitle, size: 20),
+              Icon(icon, color: context.appPalette.brandTitle, size: 20),
               const SizedBox(width: 8),
               Text(
                 title,
-                style: AppTextStyles.screenTitle.copyWith(fontSize: 16),
+                style: context.appTextStyles.screenTitle.copyWith(fontSize: 16),
               ),
             ],
           ),
@@ -634,7 +682,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Text(
                 'Sem dados nos últimos $_periodDays dias.',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.screenSubtitle,
+                style: context.appTextStyles.screenSubtitle,
               ),
             )
           else
@@ -651,12 +699,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: Text(
                             labelFor(item),
-                            style: AppTextStyles.screenSubtitle,
+                            style: context.appTextStyles.screenSubtitle,
                           ),
                         ),
                         Text(
                           '$total',
-                          style: AppTextStyles.fieldLabel.copyWith(color: color),
+                          style: context.appTextStyles.fieldLabel.copyWith(
+                            color: color,
+                          ),
                         ),
                       ],
                     ),
@@ -667,7 +717,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         value: fraction,
                         minHeight: 6,
                         color: color,
-                        backgroundColor: AppColors.surfaceContainer,
+                        backgroundColor: context.appPalette.surfaceContainer,
                       ),
                     ),
                   ],
@@ -684,25 +734,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.appPalette.surfaceContainerLow,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.history_rounded,
-                color: AppColors.brandTitle,
+                color: context.appPalette.brandTitle,
                 size: 21,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Atividade recente',
-                  style: AppTextStyles.screenTitle.copyWith(fontSize: 17),
+                  style: context.appTextStyles.screenTitle.copyWith(
+                    fontSize: 17,
+                  ),
                 ),
               ),
               TextButton(
@@ -718,7 +770,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Text(
                 'Nenhum chamado disponível para esta visão.',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.screenSubtitle,
+                style: context.appTextStyles.screenSubtitle,
               ),
             )
           else
@@ -737,9 +789,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
+          color: context.appPalette.surfaceContainer,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: context.appPalette.cardBorder),
         ),
         child: Row(
           children: [
@@ -765,7 +817,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ticket['titulo'] as String? ?? 'Chamado',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.fieldLabel,
+                    style: context.appTextStyles.fieldLabel,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -774,7 +826,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         : '${ticket['area_nome'] ?? 'Área'} • ${_statusLabel(status)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.screenSubtitle,
+                    style: context.appTextStyles.screenSubtitle,
                   ),
                 ],
               ),
@@ -788,7 +840,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(
                   _relativeDate(ticket['ultima_atividade_em']),
                   style: GoogleFonts.inter(
-                    color: AppColors.textGray,
+                    color: context.appPalette.textSecondary,
                     fontSize: 10,
                   ),
                 ),
@@ -825,22 +877,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
       margin: const EdgeInsets.only(top: 80),
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.appPalette.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.query_stats_rounded,
-            color: AppColors.textGray,
+            color: context.appPalette.textSecondary,
             size: 42,
           ),
           const SizedBox(height: 12),
           Text(
             _loadError ?? 'Dashboard indisponível.',
             textAlign: TextAlign.center,
-            style: AppTextStyles.screenSubtitle,
+            style: context.appTextStyles.screenSubtitle,
           ),
           if (BackendConfig.isConfigured) ...[
             const SizedBox(height: 10),
@@ -858,16 +910,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
+        color: context.appPalette.error.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: context.appPalette.error.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_rounded, color: AppColors.error, size: 18),
+          Icon(
+            Icons.cloud_off_rounded,
+            color: context.appPalette.error,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(_loadError!, style: AppTextStyles.screenSubtitle),
+            child: Text(
+              _loadError!,
+              style: context.appTextStyles.screenSubtitle,
+            ),
           ),
           TextButton(
             onPressed: _loading ? null : _loadDashboard,
@@ -879,17 +940,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Color _metricColor(String key) => switch (key) {
-    'aguardando_aprovacao' => const Color(0xFFFFD166),
-    'resolvidos' || 'resolvidos_ia' => const Color(0xFFC3F400),
-    'usuarios_pendentes' => const Color(0xFFFFB59D),
-    'tecnicos_ativos' || 'atribuidos' => const Color(0xFF74D7FF),
-    _ => AppColors.brandTitle,
+    'solucionado' => _warningColor,
+    'encerrados' || 'encerrados_ia' => context.appPalette.success,
+    'usuarios_pendentes' => context.appPalette.error,
+    'tecnicos_ativos' || 'atribuidos' => context.appPalette.link,
+    _ => context.appPalette.brandTitle,
   };
 
   IconData _metricIcon(String key) => switch (key) {
-    'aguardando_aprovacao' => Icons.fact_check_outlined,
-    'resolvidos' => Icons.task_alt_rounded,
-    'resolvidos_ia' => Icons.smart_toy_outlined,
+    'solucionado' => Icons.fact_check_outlined,
+    'encerrados' => Icons.task_alt_rounded,
+    'encerrados_ia' => Icons.smart_toy_outlined,
     'usuarios_pendentes' => Icons.person_add_alt_1_rounded,
     'tecnicos_ativos' => Icons.engineering_outlined,
     'atribuidos' => Icons.assignment_ind_outlined,
@@ -897,29 +958,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _ => Icons.folder_open_rounded,
   };
 
-  Color _statusColor(String? status) => switch (status) {
-    'resolvido' => const Color(0xFFC3F400),
-    'aguardando_aprovacao' => const Color(0xFFFFD166),
-    'em_andamento' => const Color(0xFF74D7FF),
-    'em_analise' => AppColors.brandTitle,
-    _ => const Color(0xFFFFB59D),
-  };
+  Color _statusColor(String? status) =>
+      switch (TicketStatus.fromDatabase(status)) {
+        TicketStatus.closed => context.appPalette.success,
+        TicketStatus.solved => _warningColor,
+        TicketStatus.inProgress => context.appPalette.link,
+        TicketStatus.newTicket => context.appPalette.error,
+      };
 
-  IconData _statusIcon(String? status) => switch (status) {
-    'resolvido' => Icons.check_circle_outline_rounded,
-    'aguardando_aprovacao' => Icons.hourglass_top_rounded,
-    'em_andamento' => Icons.support_agent_rounded,
-    'em_analise' => Icons.manage_search_rounded,
-    _ => Icons.fiber_new_rounded,
-  };
+  Color get _warningColor => Theme.of(context).brightness == Brightness.light
+      ? const Color(0xFF7A5700)
+      : const Color(0xFFFFD166);
 
-  String _statusLabel(String? status) => switch (status) {
-    'resolvido' => 'Resolvido',
-    'aguardando_aprovacao' => 'Aguardando aprovação',
-    'em_andamento' => 'Em andamento',
-    'em_analise' => 'Em análise',
-    _ => 'Aberto',
-  };
+  IconData _statusIcon(String? status) =>
+      switch (TicketStatus.fromDatabase(status)) {
+        TicketStatus.closed => Icons.check_circle_outline_rounded,
+        TicketStatus.solved => Icons.fact_check_outlined,
+        TicketStatus.inProgress => Icons.support_agent_rounded,
+        TicketStatus.newTicket => Icons.fiber_new_rounded,
+      };
+
+  String _statusLabel(String? status) =>
+      TicketStatus.fromDatabase(status).label;
 
   String _relativeDate(dynamic value) {
     final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;

@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../core/constants/app_colors.dart';
+
+import '../core/theme/app_palette.dart';
 import '../core/constants/app_spacing.dart';
 
 /// Container com efeito Glassmorphism (vidro fosco com desfoque e borda sutil).
@@ -47,10 +48,10 @@ class AppGlassContainer extends StatelessWidget {
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
-              color: AppColors.glassBackground,
+              color: context.appPalette.glassBackground,
               borderRadius: effectiveRadius,
               border: Border.all(
-                color: AppColors.glassBorder,
+                color: context.appPalette.glassBorder,
                 width: 1,
               ),
             ),

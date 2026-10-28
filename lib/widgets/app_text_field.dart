@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
+import '../core/theme/app_palette.dart';
 import '../core/constants/app_text_styles.dart';
 
 /// Campo de texto customizado com suporte a prefixIcon, suffixIcon e efeito glow no foco.
@@ -66,18 +66,20 @@ class _AppTextFieldState extends State<AppTextField> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: AppColors.inputBackground,
+        color: context.appPalette.inputBackground,
         borderRadius: BorderRadius.circular(6.0),
         border: Border.all(
           color: _isFocused
-              ? AppColors.inputBorderFocused
-              : AppColors.inputBorder,
+              ? context.appPalette.inputBorderFocused
+              : context.appPalette.inputBorder,
           width: 1.0,
         ),
         boxShadow: _isFocused
             ? [
                 BoxShadow(
-                  color: AppColors.inputBorderFocused.withValues(alpha: 0.25),
+                  color: context.appPalette.inputBorderFocused.withValues(
+                    alpha: 0.25,
+                  ),
                   blurRadius: 12,
                   spreadRadius: 0,
                 ),
@@ -92,12 +94,12 @@ class _AppTextFieldState extends State<AppTextField> {
         textCapitalization: widget.textCapitalization,
         onChanged: widget.onChanged,
         readOnly: widget.readOnly,
-        style: AppTextStyles.inputText,
-        cursorColor: AppColors.inputBorderFocused,
+        style: context.appTextStyles.inputText,
+        cursorColor: context.appPalette.inputBorderFocused,
         decoration: InputDecoration(
           isDense: true,
           hintText: widget.placeholder,
-          hintStyle: AppTextStyles.inputPlaceholder,
+          hintStyle: context.appTextStyles.inputPlaceholder,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14.0,
             vertical: 13.0,

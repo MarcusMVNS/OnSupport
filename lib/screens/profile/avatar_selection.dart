@@ -1,5 +1,14 @@
 import 'dart:typed_data';
 
+class AvatarValidationException implements Exception {
+  const AvatarValidationException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class AvatarSelection {
   const AvatarSelection({
     required this.bytes,

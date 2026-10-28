@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../screens/dashboard/dashboard_screen.dart';
+import '../../screens/company/company_settings_screen.dart';
 import '../../screens/login/login_screen.dart';
 import '../../screens/pending_access/pending_access_screen.dart';
 import '../../screens/profile/profile_screen.dart';
@@ -53,6 +54,13 @@ class SessionGate extends StatelessWidget {
           canAccessQueue: false,
           onboardingRequired: true,
           onProfileCompleted: controller.refreshProfile,
+        ),
+      ),
+      AppSessionPhase.companyRequired => PopScope<void>(
+        canPop: false,
+        child: CompanySettingsScreen(
+          onboardingRequired: true,
+          onCompanyCompleted: controller.refreshProfile,
         ),
       ),
       AppSessionPhase.ready => DashboardScreen(

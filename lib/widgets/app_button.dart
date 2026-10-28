@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/constants/app_colors.dart';
+
+import '../core/theme/app_palette.dart';
 import '../core/constants/app_text_styles.dart';
 
 /// Botão Primário Azul "ENTRAR"
@@ -45,12 +46,12 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton> {
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             decoration: BoxDecoration(
               color: _isHovered
-                  ? AppColors.primaryButtonHover
-                  : AppColors.primaryButton,
+                  ? context.appPalette.primaryHover
+                  : context.appPalette.primary,
               borderRadius: BorderRadius.circular(6.0),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primaryButton
+                  color: context.appPalette.primary
                       .withValues(alpha: _isHovered ? 0.4 : 0.25),
                   blurRadius: _isHovered ? 16 : 10,
                   offset: const Offset(0, 2),
@@ -64,7 +65,7 @@ class _AppPrimaryButtonState extends State<AppPrimaryButton> {
                 Flexible(
                   child: Text(
                     widget.label,
-                    style: AppTextStyles.buttonPrimary,
+                    style: context.appTextStyles.buttonPrimary,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -119,20 +120,20 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
         child: InkWell(
           onTap: widget.onPressed,
           borderRadius: BorderRadius.circular(6.0),
-          splashColor: Colors.white.withValues(alpha: 0.1),
-          highlightColor: Colors.white.withValues(alpha: 0.05),
+          splashColor: context.appPalette.primary.withValues(alpha: 0.12),
+          highlightColor: context.appPalette.primary.withValues(alpha: 0.06),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             height: widget.height,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             decoration: BoxDecoration(
-              color: AppColors.secondaryButtonBg,
+              color: context.appPalette.secondaryButtonBackground,
               borderRadius: BorderRadius.circular(6.0),
               border: Border.all(
                 color: _isHovered
-                    ? AppColors.textWhite
-                    : AppColors.secondaryButtonBorder,
+                    ? context.appPalette.textPrimary
+                    : context.appPalette.secondaryButtonBorder,
                 width: 1.0,
               ),
             ),
@@ -143,7 +144,7 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
                 Flexible(
                   child: Text(
                     widget.label,
-                    style: AppTextStyles.buttonSecondary,
+                    style: context.appTextStyles.buttonSecondary,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -152,7 +153,7 @@ class _AppSecondaryButtonState extends State<AppSecondaryButton> {
                   Icon(
                     widget.icon,
                     size: 18,
-                    color: Colors.white,
+                    color: context.appPalette.textPrimary,
                   ),
                 ],
               ],
@@ -198,20 +199,20 @@ class _AppAdminRegisterButtonState extends State<AppAdminRegisterButton> {
         child: InkWell(
           onTap: widget.onPressed,
           borderRadius: BorderRadius.circular(6.0),
-          splashColor: AppColors.adminButtonText.withValues(alpha: 0.1),
-          highlightColor: AppColors.adminButtonText.withValues(alpha: 0.05),
+          splashColor: context.appPalette.brandTitle.withValues(alpha: 0.1),
+          highlightColor: context.appPalette.brandTitle.withValues(alpha: 0.05),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             height: widget.height,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             decoration: BoxDecoration(
-              color: AppColors.secondaryButtonBg,
+              color: context.appPalette.secondaryButtonBackground,
               borderRadius: BorderRadius.circular(6.0),
               border: Border.all(
                 color: _isHovered
-                    ? AppColors.adminButtonText
-                    : AppColors.secondaryButtonBorder,
+                    ? context.appPalette.brandTitle
+                    : context.appPalette.secondaryButtonBorder,
                 width: 1.0,
               ),
             ),
@@ -223,14 +224,14 @@ class _AppAdminRegisterButtonState extends State<AppAdminRegisterButton> {
                   Icon(
                     widget.icon,
                     size: 18,
-                    color: AppColors.adminButtonText,
+                    color: context.appPalette.brandTitle,
                   ),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
                   child: Text(
                     widget.label,
-                    style: AppTextStyles.adminButton,
+                    style: context.appTextStyles.adminButton,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

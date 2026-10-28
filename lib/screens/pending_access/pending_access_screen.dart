@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../core/backend/backend_action.dart';
+import '../../core/session/app_session_controller.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/theme/app_palette.dart';
 import '../login/login_screen.dart';
+import '../profile/profile_screen.dart';
 
 /// Tela de Espera da Aprovação do Acesso (Acesso Pendente) do OnSupport.
 class PendingAccessScreen extends StatefulWidget {
-  const PendingAccessScreen({super.key});
+  const PendingAccessScreen({super.key, this.onProfileChecked});
+
+  final ValueChanged<Map<String, dynamic>>? onProfileChecked;
 
   @override
   State<PendingAccessScreen> createState() => _PendingAccessScreenState();
@@ -23,17 +27,28 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
       final profile = await repository.currentProfile();
       if (!mounted) return;
       if (profile['estado'] == 'ativo') {
+        if (widget.onProfileChecked != null) {
+          widget.onProfileChecked!(profile);
+          return;
+        }
+        final profileCompleted = profile['perfil_completo_em'] != null;
         Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => DashboardScreen(
-              userRole: switch (profile['papel']) {
-                'super_admin' => UserRole.admin,
-                'tecnico' => UserRole.technician,
-                _ => UserRole.requester,
-              },
-              userName: profile['nome_completo'] as String,
-            ),
+            builder: (_) => profileCompleted
+                ? DashboardScreen(
+                    userRole: switch (profile['papel']) {
+                      'super_admin' => UserRole.admin,
+                      'tecnico' => UserRole.technician,
+                      _ => UserRole.requester,
+                    },
+                    userName: profile['nome_completo'] as String,
+                  )
+                : ProfileScreen(
+                    isAdmin: profile['papel'] == 'super_admin',
+                    canAccessQueue: false,
+                    onboardingRequired: true,
+                  ),
           ),
         );
       } else {
@@ -48,8 +63,10 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.appPalette;
+    final textStyles = context.appTextStyles;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -65,9 +82,9 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                 vertical: 36.0,
               ),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: palette.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: AppColors.cardBorder, width: 1.0),
+                border: Border.all(color: palette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -82,8 +99,8 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                 children: [
                   // Ícone de Cadeado com Relógio dentro de container com borda tracejada
                   CustomPaint(
-                    painter: const DashedRRectPainter(
-                      color: Color(0x4D8C90A1),
+                    painter: DashedRRectPainter(
+                      color: palette.textSecondary.withValues(alpha: 0.45),
                       strokeWidth: 1.5,
                       dashLength: 5,
                       dashSpace: 4,
@@ -93,14 +110,14 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                       width: 72,
                       height: 72,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1B1E23),
+                        color: palette.surfaceContainer,
                         borderRadius: BorderRadius.circular(14.0),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Icon(
                           Icons.lock_clock_rounded,
                           size: 34,
-                          color: AppColors.brandTitle,
+                          color: palette.brandTitle,
                         ),
                       ),
                     ),
@@ -110,7 +127,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                   // Título: Acesso Pendente
                   Text(
                     'Acesso Pendente',
-                    style: AppTextStyles.screenTitle.copyWith(fontSize: 22),
+                    style: textStyles.screenTitle.copyWith(fontSize: 22),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -118,7 +135,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                   // Mensagem explicativa
                   Text(
                     'Aguarde a atribuição de acesso pelo administrador do sistema para visualizar o dashboard.',
-                    style: AppTextStyles.screenSubtitle.copyWith(
+                    style: textStyles.screenSubtitle.copyWith(
                       fontSize: 14,
                       height: 1.45,
                     ),
@@ -136,11 +153,11 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                         height: 44,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: AppColors.primaryButton,
+                          color: palette.primary,
                           borderRadius: BorderRadius.circular(6.0),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryButton.withValues(
+                              color: palette.primary.withValues(
                                 alpha: 0.25,
                               ),
                               blurRadius: 12,
@@ -171,7 +188,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                             ],
                             Text(
                               'Verificar Status',
-                              style: AppTextStyles.buttonPrimary.copyWith(
+                              style: textStyles.buttonPrimary.copyWith(
                                 letterSpacing: 0.2,
                                 fontSize: 13.5,
                               ),
@@ -187,8 +204,13 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                   MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
-                      onTap: () {
-                        runBackendAction((repository) async {
+                      onTap: () async {
+                        final session = AppSessionScope.maybeOf(context);
+                        if (session != null) {
+                          await session.signOut();
+                          return;
+                        }
+                        await runBackendAction((repository) async {
                           await repository.signOut();
                           if (!context.mounted) return;
                           Navigator.pushAndRemoveUntil(
@@ -205,15 +227,15 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.exit_to_app_rounded,
                               size: 18,
-                              color: AppColors.textWhite,
+                              color: palette.textPrimary,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               'Voltar para Login',
-                              style: AppTextStyles.buttonSecondary.copyWith(
+                              style: textStyles.buttonSecondary.copyWith(
                                 letterSpacing: 0.2,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
@@ -241,11 +263,11 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                       const SizedBox(width: 8),
                       Text(
                         'SISTEMA BLOQUEADO',
-                        style: AppTextStyles.fieldLabel.copyWith(
+                        style: textStyles.fieldLabel.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.4,
-                          color: const Color(0xFF8C90A1),
+                          color: palette.textSecondary,
                         ),
                       ),
                     ],

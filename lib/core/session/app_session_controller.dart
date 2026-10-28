@@ -11,6 +11,7 @@ enum AppSessionPhase {
   signedOut,
   pendingApproval,
   profileRequired,
+  companyRequired,
   ready,
   accessDenied,
   failure,
@@ -39,11 +40,16 @@ class AppSessionController extends ChangeNotifier {
   bool _refreshing = false;
   bool _disposed = false;
   int _requestGeneration = 0;
+  int _logoRequestGeneration = 0;
+  Timer? _companyLogoRefreshTimer;
+  String? _companyLogoPath;
+  String? _companyLogoUrl;
 
   AppSessionPhase get phase => _phase;
   Map<String, dynamic>? get profile => _profile;
   String? get errorMessage => _errorMessage;
   bool get isRefreshing => _refreshing;
+  String? get companyLogoUrl => _companyLogoUrl;
 
   String get role => _profile?['papel'] as String? ?? 'requerente';
   String get userName =>
@@ -52,6 +58,17 @@ class AppSessionController extends ChangeNotifier {
       'Usuário';
   bool get isAdmin => role == 'super_admin';
   bool get canAccessQueue => role == 'super_admin' || role == 'tecnico';
+
+  Map<String, dynamic>? get company {
+    final rawCompany = _profile?['empresas'];
+    if (rawCompany is! Map) return null;
+    return Map<String, dynamic>.from(rawCompany);
+  }
+
+  String get companyName {
+    final name = company?['nome'];
+    return name is String && name.trim().isNotEmpty ? name.trim() : 'Empresa';
+  }
 
   Future<void> initialize() async {
     if (_initialized || _disposed) return;
@@ -72,6 +89,14 @@ class AppSessionController extends ChangeNotifier {
 
     if (state.event == AuthChangeEvent.signedOut || state.session == null) {
       _setSignedOut();
+      return;
+    }
+
+    // Login accepts the loaded profile explicitly. Ignoring this intermediate
+    // event keeps company registration on its confirmation screen when
+    // Supabase creates a session before the app signs the new account out.
+    if (_phase == AppSessionPhase.signedOut &&
+        state.event == AuthChangeEvent.signedIn) {
       return;
     }
 
@@ -154,12 +179,17 @@ class AppSessionController extends ChangeNotifier {
     );
     _errorMessage = null;
     themeController.setFromDatabase(value['tema_preferido'] as String?);
+    _refreshCompanyLogo(value);
 
     final status = value['estado'] as String?;
     if (status == 'pendente') {
       _phase = AppSessionPhase.pendingApproval;
     } else if (status == 'ativo' && !_hasCompletedProfile(value)) {
       _phase = AppSessionPhase.profileRequired;
+    } else if (status == 'ativo' &&
+        value['papel'] == 'super_admin' &&
+        !_hasCompletedCompany(value)) {
+      _phase = AppSessionPhase.companyRequired;
     } else if (status == 'ativo') {
       _phase = AppSessionPhase.ready;
     } else {
@@ -175,6 +205,69 @@ class AppSessionController extends ChangeNotifier {
     return true;
   }
 
+  bool _hasCompletedCompany(Map<String, dynamic> value) {
+    final rawCompany = value['empresas'];
+    if (rawCompany is! Map) return false;
+    final completedAt = rawCompany['empresa_completa_em'];
+    if (completedAt == null) return false;
+    if (completedAt is String) return completedAt.trim().isNotEmpty;
+    return true;
+  }
+
+  void _refreshCompanyLogo(Map<String, dynamic> value) {
+    final rawCompany = value['empresas'];
+    final rawPath = rawCompany is Map ? rawCompany['logo_caminho'] : null;
+    final path = rawPath is String ? rawPath.trim() : '';
+    if (path.isNotEmpty &&
+        path == _companyLogoPath &&
+        _companyLogoUrl != null) {
+      return;
+    }
+
+    _companyLogoRefreshTimer?.cancel();
+    // Invalida também uma requisição ainda em voo quando a logo é removida.
+    _logoRequestGeneration++;
+    _companyLogoPath = path.isEmpty ? null : path;
+    _companyLogoUrl = null;
+    if (path.isEmpty) return;
+
+    _requestCompanyLogoUrl(path);
+  }
+
+  void _requestCompanyLogoUrl(String path, {bool keepCurrentUrl = false}) {
+    final logoGeneration = ++_logoRequestGeneration;
+    _companyLogoRefreshTimer?.cancel();
+    if (!keepCurrentUrl) _companyLogoUrl = null;
+
+    unawaited(() async {
+      try {
+        final url = await _client.storage
+            .from('logos_empresas')
+            .createSignedUrl(path, 60 * 60);
+        if (_disposed || logoGeneration != _logoRequestGeneration) return;
+        _companyLogoUrl = url;
+        _companyLogoRefreshTimer = Timer(const Duration(minutes: 50), () {
+          if (!_disposed && _companyLogoPath == path) {
+            _requestCompanyLogoUrl(path, keepCurrentUrl: true);
+          }
+        });
+        _notifySafely();
+      } catch (_) {
+        // A temporary image failure cannot prevent access to the application.
+        // Preserve a still-valid URL and retry transient failures later.
+        if (_disposed || logoGeneration != _logoRequestGeneration) return;
+        _companyLogoRefreshTimer = Timer(const Duration(minutes: 5), () {
+          if (!_disposed && _companyLogoPath == path) {
+            _requestCompanyLogoUrl(
+              path,
+              keepCurrentUrl: _companyLogoUrl != null,
+            );
+          }
+        });
+      }
+    }());
+  }
+
   Future<void> signOut() async {
     _requestGeneration++;
     try {
@@ -186,7 +279,12 @@ class AppSessionController extends ChangeNotifier {
 
   void _setSignedOut() {
     _requestGeneration++;
+    _logoRequestGeneration++;
+    _companyLogoRefreshTimer?.cancel();
+    _companyLogoRefreshTimer = null;
     _profile = null;
+    _companyLogoPath = null;
+    _companyLogoUrl = null;
     _errorMessage = null;
     _refreshing = false;
     _phase = AppSessionPhase.signedOut;
@@ -209,6 +307,8 @@ class AppSessionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _requestGeneration++;
+    _logoRequestGeneration++;
+    _companyLogoRefreshTimer?.cancel();
     unawaited(_authSubscription?.cancel());
     super.dispose();
   }

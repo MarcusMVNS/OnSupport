@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../../core/backend/backend_action.dart';
 import '../pending_access/pending_access_screen.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/theme/app_palette.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/app_button.dart';
 import '../register/register_user_screen.dart';
 import '../register/register_company_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../profile/profile_screen.dart';
 
 /// Tela de Login do OnSupport idêntica ao design visual de referência.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.onAuthenticated});
+
+  final ValueChanged<Map<String, dynamic>>? onAuthenticated;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,11 +43,39 @@ class _LoginScreenState extends State<LoginScreen>
         password: _passwordController.text,
       );
       if (!mounted) return;
+      if (widget.onAuthenticated != null) {
+        widget.onAuthenticated!(profile);
+        return;
+      }
+      final profileCompleted = profile['perfil_completo_em'] != null;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
           builder: (_) => profile['estado'] == 'pendente'
               ? const PendingAccessScreen()
+              : !profileCompleted
+              ? ProfileScreen(
+                  isAdmin: profile['papel'] == 'super_admin',
+                  canAccessQueue: false,
+                  onboardingRequired: true,
+                  onProfileCompleted: () async {
+                    if (!mounted) return;
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => DashboardScreen(
+                          userRole: switch (profile['papel']) {
+                            'super_admin' => UserRole.admin,
+                            'tecnico' => UserRole.technician,
+                            _ => UserRole.requester,
+                          },
+                          userName: profile['nome_completo'] as String,
+                        ),
+                      ),
+                      (_) => false,
+                    );
+                  },
+                )
               : DashboardScreen(
                   userRole: switch (profile['papel']) {
                     'super_admin' => UserRole.admin,
@@ -68,8 +99,10 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.appPalette;
+    final textStyles = context.appTextStyles;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -85,9 +118,9 @@ class _LoginScreenState extends State<LoginScreen>
                 vertical: 32.0,
               ),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: palette.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: AppColors.cardBorder, width: 1.0),
+                border: Border.all(color: palette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000), // Sombra suave de profundidade
@@ -103,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen>
                   // Logo OnSupport
                   Text(
                     'OnSupport',
-                    style: AppTextStyles.brandLogo,
+                    style: textStyles.brandLogo,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -111,13 +144,13 @@ class _LoginScreenState extends State<LoginScreen>
                   // Título e Subtítulo
                   Text(
                     'Acesso ao Sistema',
-                    style: AppTextStyles.screenTitle,
+                    style: textStyles.screenTitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Centro de Comando',
-                    style: AppTextStyles.screenSubtitle,
+                    style: textStyles.screenSubtitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
@@ -125,15 +158,15 @@ class _LoginScreenState extends State<LoginScreen>
                   // Campo: Código da Empresa
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.business_outlined,
                         size: 16,
-                        color: AppColors.textLabel,
+                        color: palette.textLabel,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Código da Empresa',
-                        style: AppTextStyles.fieldLabel,
+                        style: textStyles.fieldLabel,
                       ),
                     ],
                   ),
@@ -148,13 +181,13 @@ class _LoginScreenState extends State<LoginScreen>
                   // Campo: E-mail / ID
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.person_outline,
                         size: 16,
-                        color: AppColors.textLabel,
+                        color: palette.textLabel,
                       ),
                       const SizedBox(width: 6),
-                      Text('E-mail / ID', style: AppTextStyles.fieldLabel),
+                      Text('E-mail / ID', style: textStyles.fieldLabel),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -168,13 +201,13 @@ class _LoginScreenState extends State<LoginScreen>
                   // Campo: Senha
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.lock_outline,
                         size: 16,
-                        color: AppColors.textLabel,
+                        color: palette.textLabel,
                       ),
                       const SizedBox(width: 6),
-                      Text('Senha', style: AppTextStyles.fieldLabel),
+                      Text('Senha', style: textStyles.fieldLabel),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -188,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen>
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
                         size: 20,
-                        color: AppColors.textGray,
+                        color: palette.textSecondary,
                       ),
                       onPressed: () {
                         setState(() {
@@ -207,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen>
                         onTap: () {},
                         child: Text(
                           'Esqueci a senha?',
-                          style: AppTextStyles.linkText,
+                          style: textStyles.linkText,
                         ),
                       ),
                     ),
@@ -240,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen>
                   // Rodapé: Nova organização?
                   Text(
                     'Nova organização?',
-                    style: AppTextStyles.footerLabel,
+                    style: textStyles.footerLabel,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),

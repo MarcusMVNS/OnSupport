@@ -10,9 +10,14 @@ import 'package:onsupport/screens/users/user_management_screen.dart';
 import 'package:onsupport/screens/tickets/tickets_screen.dart';
 import 'package:onsupport/screens/tickets/ticket_detail_screen.dart';
 import 'package:onsupport/screens/profile/profile_screen.dart';
+import 'package:onsupport/screens/projects/projects_screen.dart';
 import 'package:onsupport/core/constants/support_areas.dart';
+import 'package:onsupport/core/models/project.dart';
+import 'package:onsupport/screens/projects/project_form_screen.dart';
+import 'package:onsupport/screens/projects/project_kanban_screen.dart';
 import 'package:onsupport/widgets/app_bottom_nav_bar.dart';
 import 'package:onsupport/widgets/app_notification.dart';
+import 'package:onsupport/widgets/company_logo.dart';
 
 void main() {
   test('Áreas técnicas possuem rótulos em português', () {
@@ -85,6 +90,7 @@ void main() {
     expect(find.text('DADOS DA ORGANIZAÇÃO'), findsOneWidget);
     expect(find.text('DADOS DO SUPER-ADMIN'), findsOneWidget);
     expect(find.text('CRIAR ORGANIZAÇÃO'), findsOneWidget);
+    expect(find.textContaining('conta organizacional'), findsOneWidget);
   });
 
   testWidgets('Smoke test da tela de Acesso Pendente', (
@@ -96,16 +102,15 @@ void main() {
     expect(find.text('SISTEMA BLOQUEADO'), findsOneWidget);
   });
 
-  testWidgets('Smoke test da tela de Configurações da Empresa', (
+  testWidgets('Empresa não exibe dados fictícios sem configuração', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: CompanySettingsScreen()));
-    expect(find.text('Configurações da Empresa'), findsOneWidget);
     expect(
       find.text('Configure o Supabase para carregar a empresa.'),
       findsOneWidget,
     );
-    expect(find.text('Estatísticas da Rede'), findsOneWidget);
+    expect(find.text('CyberDyne Systems'), findsNothing);
     expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
   });
 
@@ -172,6 +177,10 @@ void main() {
     );
 
     expect(find.text('Fila de Atendimento'), findsOneWidget);
+    expect(find.text('Visão geral'), findsOneWidget);
+    expect(find.text('Meus atendimentos'), findsOneWidget);
+    expect(find.text('Disponíveis para atendimento'), findsOneWidget);
+    expect(find.text('Encerrados por mim'), findsOneWidget);
     expect(find.text('Novo Chamado'), findsNothing);
     expect(find.byIcon(Icons.add_rounded), findsNothing);
   });
@@ -193,6 +202,140 @@ void main() {
     );
     expect(find.text('Carlos Mendes'), findsNothing);
     expect(find.text('Dell Latitude 5420'), findsNothing);
+  });
+
+  testWidgets('Projetos não exibe dados fictícios sem configuração', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ProjectsScreen(isAdmin: true, canAccessQueue: true),
+      ),
+    );
+
+    expect(find.text('Projetos'), findsWidgets);
+    expect(
+      find.text('Configure o Supabase para carregar os projetos.'),
+      findsOneWidget,
+    );
+    expect(find.text('Projeto demonstrativo'), findsNothing);
+  });
+
+  testWidgets('Técnico consulta projeto sem controles de edição', (
+    tester,
+  ) async {
+    final project = ProjectItem(
+      id: '10000000-0000-0000-0000-000000000001',
+      description: 'Implantação do ERP',
+      details: 'Projeto corporativo da área de sistemas.',
+      areaCode: 'software',
+      areaName: 'Sistemas e Software',
+      startDate: DateTime(2026, 10, 1),
+      endDate: DateTime(2026, 12, 15),
+      createdAt: null,
+      updatedAt: null,
+      participants: [],
+      canEdit: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ProjectFormScreen(isAdmin: false, project: project)),
+    );
+
+    expect(find.text('Consultar projeto'), findsOneWidget);
+    expect(find.text('Implantação do ERP'), findsOneWidget);
+    expect(find.text('SALVAR ALTERAÇÕES'), findsNothing);
+    expect(find.text('CRIAR PROJETO'), findsNothing);
+  });
+
+  testWidgets('Acompanhamento identifica o projeto sem dados simulados', (
+    tester,
+  ) async {
+    final project = ProjectItem(
+      id: '10000000-0000-0000-0000-000000000001',
+      description: 'Implantação do ERP',
+      details: 'Projeto corporativo da área de sistemas.',
+      areaCode: 'software',
+      areaName: 'Sistemas e Software',
+      startDate: DateTime(2026, 10, 1),
+      endDate: DateTime(2026, 12, 15),
+      createdAt: null,
+      updatedAt: null,
+      participants: const [],
+      canEdit: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ProjectKanbanScreen(project: project)),
+    );
+
+    expect(find.text('Acompanhamento do projeto'), findsOneWidget);
+    expect(find.text('Implantação do ERP'), findsOneWidget);
+    expect(
+      find.text('Configure o Supabase para carregar o quadro do projeto.'),
+      findsOneWidget,
+    );
+    expect(find.text('Tarefa demonstrativa'), findsNothing);
+  });
+
+  testWidgets('Diálogo de tarefa fecha sem descartar controles antes da rota', (
+    tester,
+  ) async {
+    final project = ProjectItem(
+      id: '10000000-0000-0000-0000-000000000001',
+      description: 'Implantação do ERP',
+      details: 'Projeto corporativo da área de sistemas.',
+      areaCode: 'software',
+      areaName: 'Sistemas e Software',
+      startDate: DateTime(2026, 10, 1),
+      endDate: DateTime(2026, 12, 15),
+      createdAt: null,
+      updatedAt: null,
+      participants: const [],
+      canEdit: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ProjectKanbanScreen(project: project)),
+    );
+
+    await tester.tap(find.text('NOVA TAREFA'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Configurar ambiente',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'CRIAR TAREFA'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nova tarefa'), findsNothing);
+  });
+
+  testWidgets('Projeto encerrado mantém Kanban somente para consulta', (
+    tester,
+  ) async {
+    final project = ProjectItem(
+      id: '10000000-0000-0000-0000-000000000001',
+      description: 'Projeto encerrado',
+      details: 'Projeto concluído pela equipe.',
+      areaCode: 'software',
+      areaName: 'Sistemas e Software',
+      startDate: DateTime(2026, 9, 1),
+      endDate: DateTime(2026, 9, 30),
+      createdAt: null,
+      updatedAt: null,
+      participants: const [],
+      canEdit: false,
+      status: ProjectStatus.closed,
+      closedAt: DateTime(2026, 9, 30, 18),
+      closedByName: 'Administrador',
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ProjectKanbanScreen(project: project)),
+    );
+
+    expect(find.text('Encerrado'), findsOneWidget);
+    expect(find.text('NOVA TAREFA'), findsNothing);
+    expect(find.text('ENCERRAR PROJETO'), findsNothing);
   });
 
   testWidgets('Notificação aparece no canto inferior direito', (tester) async {
@@ -236,6 +379,9 @@ void main() {
     expect(find.text('Tickets'), findsOneWidget);
     expect(find.text('Perfil'), findsOneWidget);
     expect(find.text('Fila'), findsNothing);
+    expect(find.text('Projetos'), findsNothing);
+    expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
+    expect(find.byType(CompanyLogo), findsNothing);
   });
 
   testWidgets('Tecnico visualiza a Fila e a barra retorna indices fixos', (
@@ -247,6 +393,7 @@ void main() {
         home: Scaffold(
           bottomNavigationBar: AppBottomNavBar(
             showQueueTab: true,
+            showProjectsTab: true,
             onTap: (index) => selectedIndex = index,
           ),
         ),
@@ -254,6 +401,10 @@ void main() {
     );
 
     expect(find.text('Fila'), findsOneWidget);
+    expect(find.text('Projetos'), findsOneWidget);
+    await tester.tap(find.text('Projetos'));
+    await tester.pump();
+    expect(selectedIndex, 5);
     await tester.tap(find.text('Perfil'));
     await tester.pump();
     expect(selectedIndex, 3);
