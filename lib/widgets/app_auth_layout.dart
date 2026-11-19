@@ -57,7 +57,7 @@ class AppAuthLayout extends StatelessWidget {
                       if (!wide) ...[
                         const Align(
                           alignment: Alignment.centerLeft,
-                          child: AppBrandTitle(),
+                          child: AppBrandLockup(iconSize: 44),
                         ),
                         const SizedBox(height: 32),
                       ],
@@ -115,7 +115,7 @@ class _LifecyclePanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AppBrandTitle(),
+              const AppBrandLockup(),
               const Spacer(),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
@@ -162,16 +162,26 @@ class _LifecycleStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.appPalette;
     final color = palette.statusColor(status);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 20,
-            child: Column(
-              children: [
-                const SizedBox(height: 4),
-                Container(
+    // A linha entre os pontos é posicionada no Stack, que toma a altura do
+    // texto já medido. Antes, o IntrinsicHeight guardava a altura calculada
+    // com a fonte substituta e o texto estourava quando a fonte carregava.
+    return Stack(
+      children: [
+        if (!last)
+          Positioned(
+            left: 9,
+            top: 26,
+            bottom: 4,
+            child: Container(width: 2, color: palette.cardBorder),
+          ),
+        Padding(
+          padding: EdgeInsets.only(bottom: last ? 0 : 22),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+                child: Container(
                   width: 12,
                   height: 12,
                   decoration: BoxDecoration(
@@ -184,50 +194,39 @@ class _LifecycleStep extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!last)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 6),
-                      color: palette.cardBorder,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    status.label,
-                    style: AppFonts.sans(
-                      fontSize: AppTypeScale.body,
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Text(
-                      description,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      status.label,
                       style: AppFonts.sans(
-                        fontSize: AppTypeScale.bodySmall,
-                        color: palette.textSecondary,
-                        height: 1.45,
+                        fontSize: AppTypeScale.body,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Text(
+                        description,
+                        style: AppFonts.sans(
+                          fontSize: AppTypeScale.bodySmall,
+                          color: palette.textSecondary,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

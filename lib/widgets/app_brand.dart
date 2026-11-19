@@ -4,12 +4,13 @@ import '../core/constants/app_spacing.dart';
 import '../core/constants/app_text_styles.dart';
 import '../core/models/ticket_status.dart';
 import '../core/theme/app_palette.dart';
-import 'company_logo.dart';
 
-/// Marca do OnSupport: logo da empresa (quando houver) + nome do produto.
+/// Asset do ícone oficial do OnSupport.
+const String kOnSupportIconAsset = 'assets/brand/onsupport_icon.png';
+
+/// Marca do OnSupport na barra superior: ícone oficial + nome do produto.
 ///
-/// Substitui os círculos com gradiente que cada tela desenhava por conta
-/// própria, para que a barra superior seja igual em todo o app.
+/// É fixa em todas as telas; o logo enviado pela empresa não aparece aqui.
 class AppBrandTitle extends StatelessWidget {
   const AppBrandTitle({super.key, this.showWordmark = true});
 
@@ -18,28 +19,83 @@ class AppBrandTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.appPalette;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const AppBrandMark(size: 32),
-        if (showWordmark) ...[
-          const SizedBox(width: 10),
-          Text(
-            'OnSupport',
-            style: AppFonts.sans(
-              fontSize: AppTypeScale.titleSmall,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: palette.textPrimary,
+    return Semantics(
+      label: 'OnSupport',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppBrandMark(size: 32),
+          if (showWordmark) ...[
+            const SizedBox(width: 10),
+            Text(
+              'OnSupport',
+              style: AppFonts.sans(
+                fontSize: AppTypeScale.titleSmall,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: palette.textPrimary,
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
-/// Quadrado da marca: logo da empresa ou o símbolo do OnSupport.
+/// Logo completo (ícone, nome e "AI HELPDESK"), para as telas de acesso.
+class AppBrandLockup extends StatelessWidget {
+  const AppBrandLockup({super.key, this.iconSize = 48});
+
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.appPalette;
+    final scale = iconSize / 48;
+    return Semantics(
+      label: 'OnSupport, AI Helpdesk',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppBrandMark(size: iconSize),
+          SizedBox(width: 12 * scale),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'OnSupport',
+                style: AppFonts.sans(
+                  fontSize: 26 * scale,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6 * scale,
+                  height: 1.05,
+                  color: palette.textPrimary,
+                ),
+              ),
+              SizedBox(height: 2 * scale),
+              Text(
+                'AI HELPDESK',
+                style: AppFonts.sans(
+                  fontSize: 11 * scale + 1,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 2.4 * scale,
+                  height: 1.2,
+                  color: palette.link,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ícone oficial do OnSupport.
 class AppBrandMark extends StatelessWidget {
   const AppBrandMark({super.key, this.size = 32});
 
@@ -47,19 +103,23 @@ class AppBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.appPalette;
-    return CompanyLogo(
-      size: size,
-      showBorder: false,
-      borderRadius: AppSpacing.borderRadiusControl,
-      fallback: SizedBox.expand(
-        child: ColoredBox(
-          color: palette.primary,
-          child: Icon(
-            Icons.support_agent_rounded,
-            size: size * 0.58,
-            color: palette.onPrimary,
-          ),
+    return Image.asset(
+      kOnSupportIconAsset,
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+      errorBuilder: (context, _, _) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: context.appPalette.primary,
+          borderRadius: AppSpacing.borderRadiusControl,
+        ),
+        child: Icon(
+          Icons.support_agent_rounded,
+          size: size * 0.58,
+          color: context.appPalette.onPrimary,
         ),
       ),
     );
