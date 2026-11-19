@@ -6,6 +6,7 @@ import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/support_areas.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/dialog_text_controller.dart';
 
 /// Cadastros mantidos pelo super-admin na tela de empresa:
 /// áreas de atuação próprias e departamentos.
@@ -606,65 +607,64 @@ class _CompanyDepartmentsCardState extends State<CompanyDepartmentsCard> {
   }
 
   Future<void> _openEditor([Map<String, dynamic>? department]) async {
-    final controller = TextEditingController(
-      text: department?['nome'] as String? ?? '',
-    );
     final formKey = GlobalKey<FormState>();
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        void submit() {
-          if (formKey.currentState?.validate() ?? false) {
-            Navigator.pop(dialogContext, controller.text.trim());
+      builder: (dialogContext) => DialogTextController(
+        initialText: department?['nome'] as String? ?? '',
+        builder: (_, controller) {
+          void submit() {
+            if (formKey.currentState?.validate() ?? false) {
+              Navigator.pop(dialogContext, controller.text.trim());
+            }
           }
-        }
 
-        return AlertDialog(
-          title: Text(
-            department == null ? 'Novo departamento' : 'Editar departamento',
-          ),
-          content: SizedBox(
-            width: 400,
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: controller,
-                    autofocus: true,
-                    maxLength: 80,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Nome *',
-                      hintText: 'Ex.: Financeiro',
-                    ),
-                    validator: (value) => _validateName(value, max: 80),
-                    onFieldSubmitted: (_) => submit(),
-                  ),
-                  if (department != null)
-                    Text(
-                      'Os perfis que usam este departamento serão atualizados com o novo nome.',
-                      style: TextStyle(
-                        color: dialogContext.appPalette.textSecondary,
-                        fontSize: 12,
+          return AlertDialog(
+            title: Text(
+              department == null ? 'Novo departamento' : 'Editar departamento',
+            ),
+            content: SizedBox(
+              width: 400,
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: controller,
+                      autofocus: true,
+                      maxLength: 80,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome *',
+                        hintText: 'Ex.: Financeiro',
                       ),
+                      validator: (value) => _validateName(value, max: 80),
+                      onFieldSubmitted: (_) => submit(),
                     ),
-                ],
+                    if (department != null)
+                      Text(
+                        'Os perfis que usam este departamento serão atualizados com o novo nome.',
+                        style: TextStyle(
+                          color: dialogContext.appPalette.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(onPressed: submit, child: const Text('Salvar')),
-          ],
-        );
-      },
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(onPressed: submit, child: const Text('Salvar')),
+            ],
+          );
+        },
+      ),
     );
-    controller.dispose();
     if (name == null) return;
     await _save(
       id: department?['id'] as String?,

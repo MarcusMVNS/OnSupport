@@ -9,6 +9,7 @@ import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../../widgets/app_brand.dart';
 import '../../widgets/app_notification.dart';
+import '../../widgets/dialog_text_controller.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
 import '../projects/projects_screen.dart';
@@ -289,177 +290,179 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
   }
 
   Future<_TriageComplementDraft?> _requestComplement() async {
-    final controller = TextEditingController();
     final attachments = <TicketAttachment>[];
     String? validationMessage;
 
     final result = await showDialog<_TriageComplementDraft>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: context.appPalette.cardBackground,
-          title: const Text('Complementar chamado'),
-          content: SizedBox(
-            width: 600,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Conte o que aconteceu após as tentativas e adicione evidências que possam ajudar a equipe técnica.',
-                    style: context.appTextStyles.screenSubtitle,
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: controller,
-                    minLines: 4,
-                    maxLines: 8,
-                    maxLength: 4000,
-                    autofocus: true,
-                    style: context.appTextStyles.inputText,
-                    decoration: const InputDecoration(
-                      labelText: 'Informações adicionais (opcional)',
-                      hintText: 'Ex.: o equipamento acendeu, mas continua sem exibir imagem.',
+      builder: (dialogContext) => DialogTextController(
+        builder: (_, controller) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            backgroundColor: context.appPalette.cardBackground,
+            title: const Text('Complementar chamado'),
+            content: SizedBox(
+              width: 600,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Conte o que aconteceu após as tentativas e adicione evidências que possam ajudar a equipe técnica.',
+                      style: context.appTextStyles.screenSubtitle,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      try {
-                        final selected = await pickTicketAttachments();
-                        if (!dialogContext.mounted || selected.isEmpty) return;
-                        if (attachments.length + selected.length > 5) {
-                          setDialogState(
-                            () => validationMessage =
-                                'É permitido enviar no máximo 5 anexos.',
-                          );
-                          return;
-                        }
-                        setDialogState(() {
-                          attachments.addAll(selected);
-                          validationMessage = null;
-                        });
-                      } on TicketAttachmentException catch (error) {
-                        if (dialogContext.mounted) {
-                          setDialogState(
-                            () => validationMessage = error.message,
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.attach_file_rounded, size: 18),
-                    label: const Text('Adicionar imagens ou arquivos'),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Até 5 arquivos de 5 MB cada: JPEG, PNG, WebP, PDF ou TXT.',
-                    style: context.appTextStyles.screenSubtitle.copyWith(
-                      fontSize: 12,
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: controller,
+                      minLines: 4,
+                      maxLines: 8,
+                      maxLength: 4000,
+                      autofocus: true,
+                      style: context.appTextStyles.inputText,
+                      decoration: const InputDecoration(
+                        labelText: 'Informações adicionais (opcional)',
+                        hintText: 'Ex.: o equipamento acendeu, mas continua sem exibir imagem.',
+                      ),
                     ),
-                  ),
-                  if (attachments.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    ...attachments.asMap().entries.map((entry) {
-                      final attachment = entry.value;
-                      final isImage = attachment.contentType.startsWith(
-                        'image/',
-                      );
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 7),
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: context.appPalette.surfaceContainer,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: context.appPalette.cardBorder,
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final selected = await pickTicketAttachments();
+                          if (!dialogContext.mounted || selected.isEmpty) {
+                            return;
+                          }
+                          if (attachments.length + selected.length > 5) {
+                            setDialogState(
+                              () => validationMessage =
+                                  'É permitido enviar no máximo 5 anexos.',
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            attachments.addAll(selected);
+                            validationMessage = null;
+                          });
+                        } on TicketAttachmentException catch (error) {
+                          if (dialogContext.mounted) {
+                            setDialogState(
+                              () => validationMessage = error.message,
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.attach_file_rounded, size: 18),
+                      label: const Text('Adicionar imagens ou arquivos'),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Até 5 arquivos de 5 MB cada: JPEG, PNG, WebP, PDF ou TXT.',
+                      style: context.appTextStyles.screenSubtitle.copyWith(
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (attachments.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ...attachments.asMap().entries.map((entry) {
+                        final attachment = entry.value;
+                        final isImage = attachment.contentType.startsWith(
+                          'image/',
+                        );
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 7),
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: context.appPalette.surfaceContainer,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: context.appPalette.cardBorder,
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            if (isImage)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.memory(
-                                  attachment.bytes,
+                          child: Row(
+                            children: [
+                              if (isImage)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.memory(
+                                    attachment.bytes,
+                                    width: 42,
+                                    height: 42,
+                                    fit: BoxFit.cover,
+                                  ),
+                                )
+                              else
+                                SizedBox(
                                   width: 42,
                                   height: 42,
-                                  fit: BoxFit.cover,
+                                  child: Icon(
+                                    attachment.contentType == 'application/pdf'
+                                        ? Icons.picture_as_pdf_outlined
+                                        : Icons.description_outlined,
+                                  ),
                                 ),
-                              )
-                            else
-                              SizedBox(
-                                width: 42,
-                                height: 42,
-                                child: Icon(
-                                  attachment.contentType == 'application/pdf'
-                                      ? Icons.picture_as_pdf_outlined
-                                      : Icons.description_outlined,
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  attachment.fileName,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.appTextStyles.fieldLabel,
                                 ),
                               ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                attachment.fileName,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.appTextStyles.fieldLabel,
+                              IconButton(
+                                tooltip: 'Remover anexo',
+                                onPressed: () => setDialogState(
+                                  () => attachments.removeAt(entry.key),
+                                ),
+                                icon: const Icon(Icons.close_rounded, size: 18),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Remover anexo',
-                              onPressed: () => setDialogState(
-                                () => attachments.removeAt(entry.key),
-                              ),
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                    if (validationMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        validationMessage!,
+                        style: TextStyle(color: context.appPalette.error),
+                      ),
+                    ],
                   ],
-                  if (validationMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      validationMessage!,
-                      style: TextStyle(color: context.appPalette.error),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                final text = controller.text.trim();
-                if (text.isNotEmpty && text.length < 3) {
-                  setDialogState(
-                    () => validationMessage = 'Escreva pelo menos 3 caracteres ou deixe o texto vazio.',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () {
+                  final text = controller.text.trim();
+                  if (text.isNotEmpty && text.length < 3) {
+                    setDialogState(
+                      () => validationMessage = 'Escreva pelo menos 3 caracteres ou deixe o texto vazio.',
+                    );
+                    return;
+                  }
+                  Navigator.pop(
+                    dialogContext,
+                    _TriageComplementDraft(
+                      text: text.isEmpty ? null : text,
+                      attachments: List.unmodifiable(attachments),
+                    ),
                   );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  _TriageComplementDraft(
-                    text: text.isEmpty ? null : text,
-                    attachments: List.unmodifiable(attachments),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('Enviar para a fila'),
-            ),
-          ],
+                },
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text('Enviar para a fila'),
+              ),
+            ],
+          ),
         ),
       ),
     );
-    controller.dispose();
     return result;
   }
 
