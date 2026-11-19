@@ -155,10 +155,17 @@ async function triar(req: Record<string, unknown>, ctx: { supabase: ClienteSupab
         mensagem: 'Este assistente atende somente assuntos de TI.',
       })
     }
+    // Sem IA, a classificação local só serve para registrar o chamado: o app
+    // avisa o usuário e envia direto para a fila, sem mostrar as soluções
+    // genéricas como se fossem uma análise.
+    const iaDisponivel = origem.modelo !== MODELO_LOCAL
     return Response.json({
       triagem_id: triagemId,
       dentro_escopo: true,
-      mensagem: resultado.mensagem ?? 'Tente estas duas verificações antes de abrir o chamado.',
+      ia_disponivel: iaDisponivel,
+      mensagem: iaDisponivel
+        ? resultado.mensagem ?? 'Tente estas duas verificações antes de abrir o chamado.'
+        : 'Nenhuma IA está disponível no momento. Seu relato será enviado direto para a equipe de suporte.',
       categoria: resultado.categoria,
       titulo: resultado.titulo_sugerido,
       palavras_chave: resultado.palavras_chave,

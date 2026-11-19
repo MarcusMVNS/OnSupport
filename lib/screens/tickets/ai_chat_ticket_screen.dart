@@ -68,6 +68,9 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
   bool _isFinalizing = false;
   bool _flowFinished = false;
 
+  /// Nenhuma IA respondeu: sem soluções para testar, o relato vai à fila.
+  bool _aiUnavailable = false;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +86,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
     _isLoadingTriage = false;
     _isFinalizing = false;
     _flowFinished = false;
+    _aiUnavailable = false;
     _messages = [
       ChatMessage(
         text: 'Descreva o seu problema de TI em uma mensagem. Vou analisar e sugerir duas verificações antes de registrar o chamado.',
@@ -179,6 +183,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
         _triageId = result.inScope ? result.triageId : null;
         _solutions = result.solutions;
         _flowFinished = !result.inScope;
+        _aiUnavailable = result.inScope && !result.aiAvailable;
         _messages.add(
           ChatMessage(
             text: result.message,
@@ -189,6 +194,14 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
         );
       });
       _scrollToBottom();
+      if (_aiUnavailable) {
+        AppNotification.info(
+          context,
+          'Nenhuma IA disponível agora. Seu chamado vai direto para a fila.',
+        );
+        // Mesmo caminho do "Não deu certo": complemento e envio para a fila.
+        await _finishTriage(false);
+      }
     } on TriageException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -309,7 +322,9 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Conte o que aconteceu após as tentativas e adicione evidências que possam ajudar a equipe técnica.',
+                      _aiUnavailable
+                          ? 'Nenhuma IA está disponível agora. Conte o que mais puder ajudar e adicione evidências: a equipe técnica recebe o chamado direto na fila.'
+                          : 'Conte o que aconteceu após as tentativas e adicione evidências que possam ajudar a equipe técnica.',
                       style: context.appTextStyles.screenSubtitle,
                     ),
                     const SizedBox(height: 14),
@@ -755,8 +770,22 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                     ),
                   ),
 
+                  // Sem IA: não há o que testar. Se o usuário fechou o
+                  // diálogo de complemento, o envio continua disponível aqui.
+                  if (hasActions && !_flowFinished && _aiUnavailable) ...[
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      key: const ValueKey('enviar-para-fila-sem-ia'),
+                      onPressed: _isFinalizing
+                          ? null
+                          : () => _finishTriage(false),
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text('Enviar para a fila'),
+                    ),
+                  ],
+
                   // Soluções Rápidas de Triagem
-                  if (hasActions && !_flowFinished) ...[
+                  if (hasActions && !_flowFinished && !_aiUnavailable) ...[
                     const SizedBox(height: 14),
                     for (var index = 0; index < _solutions.length; index++) ...[
                       _buildSolutionCard(index, _solutions[index]),
@@ -985,6 +1014,8 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 decoration: InputDecoration(
                   hintText: _flowFinished
                       ? 'Triagem concluída'
+                      : _triageId != null && _aiUnavailable
+                      ? 'Envie o relato para a fila'
                       : _triageId != null
                       ? 'Informe se uma das soluções funcionou'
                       : 'Descreva o problema de TI…',

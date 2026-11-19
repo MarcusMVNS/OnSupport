@@ -35,7 +35,12 @@ class AiTriageResult {
     this.complexity,
     this.suggestedPriority,
     this.confidence,
+    this.aiAvailable = true,
   });
+
+  /// `false` quando nenhuma IA respondeu e a triagem usou a classificação
+  /// local: as soluções são genéricas e o relato deve seguir para a fila.
+  final bool aiAvailable;
 
   final String triageId;
   final bool inScope;
@@ -79,6 +84,8 @@ class AiTriageResult {
       complexity: json['complexidade'] as String?,
       suggestedPriority: json['prioridade_sugerida'] as String?,
       confidence: (json['confianca'] as num?)?.toDouble(),
+      // Versões anteriores da função não enviam o campo: trata como IA ativa.
+      aiAvailable: json['ia_disponivel'] != false,
     );
   }
 }
