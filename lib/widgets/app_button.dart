@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_palette.dart';
-import '../core/constants/app_text_styles.dart';
 
-/// Botão Primário Azul "ENTRAR"
-class AppPrimaryButton extends StatefulWidget {
+/// Ação principal da tela (ex.: "Entrar"). Ocupa a largura disponível.
+///
+/// Baseado em [FilledButton]: herda do tema o foco de teclado, o estado
+/// desabilitado e a semântica de botão.
+class AppPrimaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
@@ -19,75 +21,20 @@ class AppPrimaryButton extends StatefulWidget {
   });
 
   @override
-  State<AppPrimaryButton> createState() => _AppPrimaryButtonState();
-}
-
-class _AppPrimaryButtonState extends State<AppPrimaryButton> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6.0),
-        child: InkWell(
-          onTap: widget.onPressed,
-          borderRadius: BorderRadius.circular(6.0),
-          splashColor: Colors.white.withValues(alpha: 0.2),
-          highlightColor: Colors.white.withValues(alpha: 0.1),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: widget.height,
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
-              color: _isHovered
-                  ? context.appPalette.primaryHover
-                  : context.appPalette.primary,
-              borderRadius: BorderRadius.circular(6.0),
-              boxShadow: [
-                BoxShadow(
-                  color: context.appPalette.primary
-                      .withValues(alpha: _isHovered ? 0.4 : 0.25),
-                  blurRadius: _isHovered ? 16 : 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    style: context.appTextStyles.buttonPrimary,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (widget.icon != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(
-                    widget.icon,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: FilledButton(
+        onPressed: onPressed,
+        child: _ButtonContent(label: label, icon: icon, iconFirst: false),
       ),
     );
   }
 }
 
-/// Botão Secundário Escuro "CRIAR CONTA"
-class AppSecondaryButton extends StatefulWidget {
+/// Ação secundária (ex.: "Criar conta"): contorno neutro.
+class AppSecondaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
@@ -102,71 +49,20 @@ class AppSecondaryButton extends StatefulWidget {
   });
 
   @override
-  State<AppSecondaryButton> createState() => _AppSecondaryButtonState();
-}
-
-class _AppSecondaryButtonState extends State<AppSecondaryButton> {
-  bool _isHovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6.0),
-        child: InkWell(
-          onTap: widget.onPressed,
-          borderRadius: BorderRadius.circular(6.0),
-          splashColor: context.appPalette.primary.withValues(alpha: 0.12),
-          highlightColor: context.appPalette.primary.withValues(alpha: 0.06),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: widget.height,
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
-              color: context.appPalette.secondaryButtonBackground,
-              borderRadius: BorderRadius.circular(6.0),
-              border: Border.all(
-                color: _isHovered
-                    ? context.appPalette.textPrimary
-                    : context.appPalette.secondaryButtonBorder,
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    style: context.appTextStyles.buttonSecondary,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (widget.icon != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(
-                    widget.icon,
-                    size: 18,
-                    color: context.appPalette.textPrimary,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        child: _ButtonContent(label: label, icon: icon, iconFirst: false),
       ),
     );
   }
 }
 
-/// Botão do Rodapé "Registrar Empresa e Admin"
-class AppAdminRegisterButton extends StatefulWidget {
+/// Ação de menor peso no rodapé (ex.: "Registrar empresa e admin").
+class AppAdminRegisterButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
@@ -181,65 +77,43 @@ class AppAdminRegisterButton extends StatefulWidget {
   });
 
   @override
-  State<AppAdminRegisterButton> createState() => _AppAdminRegisterButtonState();
+  Widget build(BuildContext context) {
+    final palette = context.appPalette;
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(foregroundColor: palette.brandTitle),
+        child: _ButtonContent(label: label, icon: icon, iconFirst: true),
+      ),
+    );
+  }
 }
 
-class _AppAdminRegisterButtonState extends State<AppAdminRegisterButton> {
-  bool _isHovered = false;
+class _ButtonContent extends StatelessWidget {
+  const _ButtonContent({
+    required this.label,
+    required this.icon,
+    required this.iconFirst,
+  });
+
+  final String label;
+  final IconData? icon;
+  final bool iconFirst;
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6.0),
-        child: InkWell(
-          onTap: widget.onPressed,
-          borderRadius: BorderRadius.circular(6.0),
-          splashColor: context.appPalette.brandTitle.withValues(alpha: 0.1),
-          highlightColor: context.appPalette.brandTitle.withValues(alpha: 0.05),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: widget.height,
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
-              color: context.appPalette.secondaryButtonBackground,
-              borderRadius: BorderRadius.circular(6.0),
-              border: Border.all(
-                color: _isHovered
-                    ? context.appPalette.brandTitle
-                    : context.appPalette.secondaryButtonBorder,
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(
-                    widget.icon,
-                    size: 18,
-                    color: context.appPalette.brandTitle,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    style: context.appTextStyles.adminButton,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final label = Text(this.label, overflow: TextOverflow.ellipsis, maxLines: 1);
+    if (icon == null) return label;
+    final text = Flexible(child: label);
+    final glyph = Icon(icon, size: 18);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: iconFirst
+          ? [glyph, const SizedBox(width: 8), text]
+          : [text, const SizedBox(width: 8), glyph],
     );
   }
 }

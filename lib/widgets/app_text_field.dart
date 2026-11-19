@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
 import '../core/constants/app_text_styles.dart';
+import '../core/theme/app_palette.dart';
 
-/// Campo de texto customizado com suporte a prefixIcon, suffixIcon e efeito glow no foco.
-class AppTextField extends StatefulWidget {
+/// Campo de texto do OnSupport.
+///
+/// Usa as bordas e o anel de foco do tema. Quando [label] é informado, o
+/// rótulo fica acima do campo e é associado a ele para leitores de tela
+/// (antes só o texto de exemplo era anunciado).
+class AppTextField extends StatelessWidget {
   final String? placeholder;
   final TextEditingController? controller;
   final bool obscureText;
@@ -15,6 +19,15 @@ class AppTextField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
   final bool readOnly;
+
+  /// Rótulo visível acima do campo.
+  final String? label;
+
+  /// Ícone opcional antes do rótulo.
+  final IconData? labelIcon;
+
+  /// Dicas de preenchimento automático (e-mail, senha, código...).
+  final Iterable<String>? autofillHints;
 
   const AppTextField({
     super.key,
@@ -28,107 +41,72 @@ class AppTextField extends StatefulWidget {
     this.onChanged,
     this.focusNode,
     this.readOnly = false,
+    this.label,
+    this.labelIcon,
+    this.autofillHints,
   });
 
   @override
-  State<AppTextField> createState() => _AppTextFieldState();
-}
-
-class _AppTextFieldState extends State<AppTextField> {
-  late FocusNode _focusNode;
-  bool _isFocused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _focusNode = widget.focusNode ?? FocusNode();
-    _focusNode.addListener(_handleFocusChange);
-  }
-
-  void _handleFocusChange() {
-    setState(() {
-      _isFocused = _focusNode.hasFocus;
-    });
-  }
-
-  @override
-  void dispose() {
-    if (widget.focusNode == null) {
-      _focusNode.dispose();
-    } else {
-      _focusNode.removeListener(_handleFocusChange);
-    }
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      decoration: BoxDecoration(
-        color: context.appPalette.inputBackground,
-        borderRadius: BorderRadius.circular(6.0),
-        border: Border.all(
-          color: _isFocused
-              ? context.appPalette.inputBorderFocused
-              : context.appPalette.inputBorder,
-          width: 1.0,
+    final palette = context.appPalette;
+    final field = TextField(
+      controller: controller,
+      focusNode: focusNode,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      onChanged: onChanged,
+      readOnly: readOnly,
+      autofillHints: autofillHints,
+      style: context.appTextStyles.inputText,
+      decoration: InputDecoration(
+        hintText: placeholder,
+        prefixIcon: prefixIcon != null
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12.0, right: 8.0),
+                child: prefixIcon,
+              )
+            : null,
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 38,
+          minHeight: 38,
         ),
-        boxShadow: _isFocused
-            ? [
-                BoxShadow(
-                  color: context.appPalette.inputBorderFocused.withValues(
-                    alpha: 0.25,
-                  ),
-                  blurRadius: 12,
-                  spreadRadius: 0,
-                ),
-              ]
-            : [],
+        suffixIcon: suffixIcon != null
+            ? Padding(
+                padding: const EdgeInsets.only(right: 4.0),
+                child: suffixIcon,
+              )
+            : null,
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 40,
+          minHeight: 40,
+        ),
       ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: _focusNode,
-        obscureText: widget.obscureText,
-        keyboardType: widget.keyboardType,
-        textCapitalization: widget.textCapitalization,
-        onChanged: widget.onChanged,
-        readOnly: widget.readOnly,
-        style: context.appTextStyles.inputText,
-        cursorColor: context.appPalette.inputBorderFocused,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: widget.placeholder,
-          hintStyle: context.appTextStyles.inputPlaceholder,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14.0,
-            vertical: 13.0,
+    );
+
+    if (label == null) return field;
+
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (labelIcon != null) ...[
+                ExcludeSemantics(
+                  child: Icon(labelIcon, size: 16, color: palette.textSecondary),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(label!, style: context.appTextStyles.fieldLabel),
+              ),
+            ],
           ),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          errorBorder: InputBorder.none,
-          prefixIcon: widget.prefixIcon != null
-              ? Padding(
-                  padding: const EdgeInsets.only(left: 12.0, right: 8.0),
-                  child: widget.prefixIcon,
-                )
-              : null,
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 38,
-            minHeight: 38,
-          ),
-          suffixIcon: widget.suffixIcon != null
-              ? Padding(
-                  padding: const EdgeInsets.only(right: 6.0),
-                  child: widget.suffixIcon,
-                )
-              : null,
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 36,
-            minHeight: 36,
-          ),
-        ),
+          const SizedBox(height: 6),
+          field,
+        ],
       ),
     );
   }

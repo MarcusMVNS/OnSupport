@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/constants/app_spacing.dart';
+import '../core/constants/app_text_styles.dart';
 import '../core/theme/app_palette.dart';
 
 enum AppNotificationType { success, error, info, deleted }
@@ -127,14 +129,16 @@ class _NotificationCardState extends State<_NotificationCard> {
       AppNotificationType.info => (
         'Informação',
         Icons.info_rounded,
-        context.appPalette.brandTitle,
+        context.appPalette.link,
       ),
     };
 
+    final palette = context.appPalette;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return TweenAnimationBuilder<double>(
       key: AppNotification.notificationKey,
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 220),
+      tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.translate(
         offset: Offset(28 * (1 - value), 0),
@@ -146,30 +150,25 @@ class _NotificationCardState extends State<_NotificationCard> {
         child: Material(
           color: Colors.transparent,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
             decoration: BoxDecoration(
-              color: context.appPalette.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withValues(alpha: 0.55)),
-              boxShadow: const [
+              color: palette.surface,
+              borderRadius: AppSpacing.borderRadiusCard,
+              border: Border.all(color: palette.cardBorder),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x66000000),
+                  color: palette.shadow,
                   blurRadius: 24,
-                  offset: Offset(0, 10),
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: color, size: 21),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(icon, color: color, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -179,19 +178,19 @@ class _NotificationCardState extends State<_NotificationCard> {
                     children: [
                       Text(
                         title,
-                        style: TextStyle(
-                          color: context.appPalette.textPrimary,
-                          fontSize: 14,
+                        style: AppFonts.sans(
+                          color: palette.textPrimary,
+                          fontSize: AppTypeScale.bodySmall,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         widget.message,
-                        style: TextStyle(
-                          color: context.appPalette.textLabel,
-                          fontSize: 13,
-                          height: 1.35,
+                        style: AppFonts.sans(
+                          color: palette.textLabel,
+                          fontSize: AppTypeScale.bodySmall,
+                          height: 1.4,
                         ),
                       ),
                     ],
