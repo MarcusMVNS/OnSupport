@@ -181,7 +181,7 @@ void main() {
     expect(find.text('Meus atendimentos'), findsOneWidget);
     expect(find.text('Disponíveis para atendimento'), findsOneWidget);
     expect(find.text('Encerrados por mim'), findsOneWidget);
-    expect(find.text('Novo Chamado'), findsNothing);
+    expect(find.text('Novo chamado'), findsNothing);
     expect(find.byIcon(Icons.add_rounded), findsNothing);
   });
 

@@ -10,6 +10,7 @@ import '../../core/models/queue_filter.dart';
 import '../../core/models/ticket_status.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_brand.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
 import '../projects/projects_screen.dart';
@@ -249,12 +250,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
       floatingActionButton: isDesktop || widget.queueMode
           ? null
           : FloatingActionButton(
+              tooltip: 'Novo chamado',
               onPressed: _openAiTriage,
-              backgroundColor: context.appPalette.primary,
-              foregroundColor: Colors.white,
-              elevation: 8,
-              shape: const CircleBorder(),
-              child: Icon(Icons.add_rounded, size: 30),
+              child: const Icon(Icons.add_rounded, size: 28),
             ),
       body: AppBottomNavBar.frame(
         context,
@@ -299,9 +297,9 @@ class _TicketsScreenState extends State<TicketsScreen> {
                         physics: const NeverScrollableScrollPhysics(),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                          mainAxisExtent: widget.queueMode ? 286 : 220,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: widget.queueMode ? 216 : 184,
                         ),
                         itemCount: filteredTickets.length,
                         itemBuilder: (context, index) {
@@ -314,7 +312,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: filteredTickets.length,
                         separatorBuilder: (context, index) =>
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           return _buildTicketCard(filteredTickets[index]);
                         },
@@ -333,67 +331,26 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
   /// TopAppBar com logotipo e avatar de acesso rápido
   PreferredSizeWidget _buildTopAppBar() {
-    return AppBar(
-      backgroundColor: context.appPalette.surface.withValues(alpha: 0.85),
-      elevation: 0,
-      centerTitle: false,
-      title: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: context.appPalette.brandTitle.withValues(alpha: 0.35),
-                width: 1.0,
-              ),
-              gradient: const RadialGradient(
-                colors: [Color(0xFF0066FF), Color(0xFF001849)],
-              ),
-              boxShadow: const [
-                BoxShadow(color: Color(0x4D0066FF), blurRadius: 8),
-              ],
-            ),
-            child: Center(
-              child: Icon(
-                Icons.terminal_rounded,
-                size: 18,
-                color: context.appPalette.brandTitle,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
-          ),
-        ],
-      ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1.0),
-        child: Container(color: context.appPalette.cardBorder, height: 1.0),
-      ),
-    );
+    return AppBar(title: const AppBrandTitle());
   }
 
-  /// Cabeçalho da Tela: Título + Subtítulo + Botão de Ação
+  /// Cabeçalho da tela: título, subtítulo e ação principal (desktop).
   Widget _buildHeaderSection(bool isDesktop) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                widget.queueMode ? 'Fila de Atendimento' : 'Tickets',
-                style: AppFonts.sans(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: context.appPalette.textPrimary,
-                  letterSpacing: -0.5,
+              Semantics(
+                header: true,
+                child: Text(
+                  widget.queueMode ? 'Fila de Atendimento' : 'Tickets',
+                  style: context.appTextStyles.screenTitle.copyWith(
+                    fontSize: AppTypeScale.headingLarge,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -401,104 +358,74 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 widget.queueMode
                     ? 'Chamados da empresa aguardando análise e tratativa.'
                     : 'Abra e acompanhe os chamados criados por você.',
-                style: AppFonts.sans(
-                  fontSize: 14,
-                  color: context.appPalette.textSecondary,
-                ),
+                style: context.appTextStyles.screenSubtitle,
               ),
             ],
           ),
         ),
         if (isDesktop && !widget.queueMode)
-          ElevatedButton.icon(
+          FilledButton.icon(
             onPressed: _openAiTriage,
-            icon: Icon(Icons.add_rounded, size: 18),
-            label: Text(
-              'Novo Chamado',
-              style: AppFonts.sans(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: context.appPalette.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-              elevation: 4,
-              shadowColor: const Color(0x660066FF),
-            ),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Novo chamado'),
           ),
       ],
     );
   }
 
   Widget _buildQueueFilters() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Organizar fila', style: context.appTextStyles.fieldLabel),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _queueFilters
-                  .map(
-                    (filter) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        selected: _queueFilter == filter,
-                        onSelected: _loading
-                            ? null
-                            : (_) => _selectQueueFilter(filter),
-                        showCheckmark: false,
-                        avatar: Icon(
-                          _queueFilterIcon(filter),
-                          size: 17,
-                          color: _queueFilter == filter
-                              ? Colors.white
-                              : context.appPalette.textSecondary,
-                        ),
-                        label: Text(filter.label),
-                        labelStyle: AppFonts.sans(
-                          color: _queueFilter == filter
-                              ? Colors.white
-                              : context.appPalette.textPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        selectedColor: context.appPalette.primary,
-                        backgroundColor: context.appPalette.surfaceContainer,
-                        side: BorderSide(
-                          color: _queueFilter == filter
-                              ? context.appPalette.primary
-                              : context.appPalette.cardBorder,
-                        ),
+    final palette = context.appPalette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _queueFilters
+                .map((filter) {
+                  final selected = _queueFilter == filter;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      selected: selected,
+                      onSelected: _loading
+                          ? null
+                          : (_) => _selectQueueFilter(filter),
+                      showCheckmark: false,
+                      avatar: Icon(
+                        _queueFilterIcon(filter),
+                        size: 16,
+                        color: selected
+                            ? palette.brandTitle
+                            : palette.textSecondary,
+                      ),
+                      label: Text(filter.label),
+                      labelStyle: AppFonts.sans(
+                        color: selected
+                            ? palette.brandTitle
+                            : palette.textLabel,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      side: BorderSide(
+                        color: selected ? palette.primary : palette.cardBorder,
                       ),
                     ),
-                  )
-                  .toList(growable: false),
-            ),
+                  );
+                })
+                .toList(growable: false),
           ),
-          const SizedBox(height: 10),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: Text(
-              _queueFilter.description,
-              key: ValueKey(_queueFilter),
-              style: context.appTextStyles.screenSubtitle.copyWith(
-                fontSize: 12,
-              ),
-            ),
+        ),
+        const SizedBox(height: 8),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Text(
+            _queueFilter.description,
+            key: ValueKey(_queueFilter),
+            style: context.appTextStyles.caption,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -509,284 +436,173 @@ class _TicketsScreenState extends State<TicketsScreen> {
     QueueFilter.closedByMe => Icons.task_alt_rounded,
   };
 
-  /// Abas de Filtro: Ativos | Encerrados
+  /// Abas de filtro: Ativos | Encerrados
   Widget _buildFilterTabs() {
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: context.appPalette.cardBorder, width: 1.0),
+          bottom: BorderSide(color: context.appPalette.cardBorder),
         ),
       ),
       child: Row(
         children: [
-          // Aba Ativos
-          GestureDetector(
-            onTap: () => setState(() => _selectedTab = 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 10.0,
-              ),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: _selectedTab == 0
-                        ? context.appPalette.brandTitle
-                        : Colors.transparent,
-                    width: 2.0,
-                  ),
-                ),
-              ),
-              child: Text(
-                'Ativos',
-                style: AppFonts.sans(
-                  fontSize: 14,
-                  fontWeight: _selectedTab == 0
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: _selectedTab == 0
-                      ? context.appPalette.brandTitle
-                      : context.appPalette.textSecondary,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Aba Encerrados
-          GestureDetector(
-            onTap: () => setState(() => _selectedTab = 1),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 10.0,
-              ),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: _selectedTab == 1
-                        ? context.appPalette.brandTitle
-                        : Colors.transparent,
-                    width: 2.0,
-                  ),
-                ),
-              ),
-              child: Text(
-                'Encerrados',
-                style: AppFonts.sans(
-                  fontSize: 14,
-                  fontWeight: _selectedTab == 1
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: _selectedTab == 1
-                      ? context.appPalette.brandTitle
-                      : context.appPalette.textSecondary,
-                ),
-              ),
-            ),
-          ),
+          _filterTab('Ativos', 0),
+          const SizedBox(width: 4),
+          _filterTab('Encerrados', 1),
         ],
       ),
     );
   }
 
-  /// Card Individual de Chamado
-  Widget _buildTicketCard(TicketItem ticket) {
-    Color indicatorColor;
-    switch (ticket.status) {
-      case TicketStatus.newTicket:
-        indicatorColor = ticket.isCriticalSla
-            ? context.appPalette.error
-            : context.appPalette.primary;
-        break;
-      case TicketStatus.inProgress:
-        indicatorColor = context.appPalette.primary;
-        break;
-      case TicketStatus.solved:
-        indicatorColor = const Color(0xFFFFD166);
-        break;
-      case TicketStatus.closed:
-        indicatorColor = context.appPalette.textSecondary.withValues(
-          alpha: 0.45,
-        );
-        break;
-    }
-
-    final isClosed = ticket.status.isClosed;
-
-    return GestureDetector(
-      onTap: () => _showTicketDetails(ticket),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.appPalette.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 14,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Stack(
-            children: [
-              // Faixa lateral colorida
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 3.0,
-                child: Container(color: indicatorColor),
+  Widget _filterTab(String label, int index) {
+    final palette = context.appPalette;
+    final selected = _selectedTab == index;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => setState(() => _selectedTab = index),
+        borderRadius: AppSpacing.borderRadiusControl,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? palette.primary : Colors.transparent,
+                width: 2,
               ),
-              Padding(
-                padding: const EdgeInsets.all(18.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header do Card: ID + Badge
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              ticket.displayId,
-                              style: AppFonts.sans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: context.appPalette.textSecondary,
-                              ),
-                            ),
-                            _buildStatusBadge(ticket.status),
-                          ],
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          SupportAreas.label(ticket.category).toUpperCase(),
-                          style: AppFonts.sans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: context.appPalette.brandTitle,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppFonts.sans(
+              fontSize: AppTypeScale.bodySmall,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? palette.textPrimary : palette.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                        // Título do Chamado
-                        Text(
-                          ticket.title,
-                          style: AppFonts.sans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: isClosed
-                                ? context.appPalette.textPrimary.withValues(
-                                    alpha: 0.6,
-                                  )
-                                : context.appPalette.textPrimary,
-                            decoration: isClosed
-                                ? TextDecoration.lineThrough
-                                : null,
-                            decorationColor: context.appPalette.textSecondary,
-                          ),
+  /// Card individual de chamado.
+  Widget _buildTicketCard(TicketItem ticket) {
+    final palette = context.appPalette;
+    final isClosed = ticket.status.isClosed;
+    final timeColor = ticket.isCriticalSla
+        ? palette.error
+        : (isClosed ? palette.statusClosed : palette.textSecondary);
+
+    return Material(
+      color: palette.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusCard,
+        side: BorderSide(
+          color: ticket.isCriticalSla && !isClosed
+              ? palette.error.withValues(alpha: 0.5)
+              : palette.cardBorder,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _showTicketDetails(ticket),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(ticket.displayId, style: context.appTextStyles.code),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          SupportAreas.label(ticket.category),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 6),
-
-                        // Descrição
-                        Text(
-                          ticket.description,
                           style: AppFonts.sans(
-                            fontSize: 13,
-                            height: 1.35,
-                            color: context.appPalette.textSecondary,
+                            fontSize: AppTypeScale.caption,
+                            fontWeight: FontWeight.w600,
+                            color: palette.brandTitle,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (widget.queueMode) ...[
-                          const SizedBox(height: 10),
-                          _buildRequesterDetails(ticket),
-                        ],
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      _buildStatusBadge(ticket.status),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    ticket.title,
+                    style: AppFonts.sans(
+                      fontSize: AppTypeScale.body,
+                      fontWeight: FontWeight.w700,
+                      color: isClosed
+                          ? palette.textPrimary.withValues(alpha: 0.6)
+                          : palette.textPrimary,
+                      decoration: isClosed ? TextDecoration.lineThrough : null,
+                      decorationColor: palette.textSecondary,
                     ),
-
-                    // Rodapé do Card: SLA / Tempo + Botão "Ver chamado"
-                    Container(
-                      padding: const EdgeInsets.only(top: 12.0),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(
-                            color: context.appPalette.cardBorder,
-                            width: 1.0,
-                          ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    ticket.description,
+                    style: AppFonts.sans(
+                      fontSize: AppTypeScale.bodySmall,
+                      height: 1.45,
+                      color: palette.textSecondary,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (widget.queueMode) ...[
+                    const SizedBox(height: 12),
+                    _buildRequesterDetails(ticket),
+                  ],
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      ticket.isCriticalSla
+                          ? Icons.priority_high_rounded
+                          : (isClosed
+                                ? Icons.check_circle_rounded
+                                : Icons.schedule_rounded),
+                      size: 15,
+                      color: timeColor,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        ticket.timeText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.sans(
+                          fontSize: AppTypeScale.caption,
+                          fontWeight: FontWeight.w500,
+                          color: timeColor,
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                ticket.isCriticalSla
-                                    ? Icons.priority_high_rounded
-                                    : (isClosed
-                                          ? Icons.check_circle_rounded
-                                          : Icons.schedule_rounded),
-                                size: 15,
-                                color: ticket.isCriticalSla
-                                    ? context.appPalette.error
-                                    : (isClosed
-                                          ? context.appPalette.success
-                                          : context.appPalette.textSecondary),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                ticket.timeText,
-                                style: AppFonts.sans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: ticket.isCriticalSla
-                                      ? context.appPalette.error
-                                      : (isClosed
-                                            ? context.appPalette.success
-                                            : context.appPalette.textSecondary),
-                                ),
-                              ),
-                            ],
-                          ),
-                          MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: ElevatedButton(
-                              onPressed: () => _showTicketDetails(ticket),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: context.appPalette.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12.0,
-                                  vertical: 6.0,
-                                ),
-                                minimumSize: const Size(0, 30),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                'Ver chamado',
-                                style: AppFonts.sans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                    ),
+                    TextButton(
+                      onPressed: () => _showTicketDetails(ticket),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
+                      child: const Text('Ver chamado'),
                     ),
                   ],
                 ),
@@ -799,151 +615,86 @@ class _TicketsScreenState extends State<TicketsScreen> {
   }
 
   Widget _buildRequesterDetails(TicketItem ticket) {
+    final palette = context.appPalette;
     final name = ticket.requesterName?.trim();
     final department = ticket.requesterDepartment?.trim();
+    final style = AppFonts.sans(
+      fontSize: AppTypeScale.caption,
+      color: palette.textLabel,
+    );
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.person_outline_rounded,
-                size: 15,
-                color: context.appPalette.brandTitle,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  name == null || name.isEmpty ? 'Usuário não informado' : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.appTextStyles.fieldLabel.copyWith(
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Icon(
-                Icons.apartment_rounded,
-                size: 15,
-                color: context.appPalette.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  department == null || department.isEmpty
-                      ? 'Departamento não informado'
-                      : department,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.sans(
-                    fontSize: 12,
-                    color: context.appPalette.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.person_outline_rounded,
+              size: 15,
+              color: palette.textSecondary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              name == null || name.isEmpty ? 'Usuário não informado' : name,
+              style: style.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.apartment_rounded,
+              size: 15,
+              color: palette.textSecondary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              department == null || department.isEmpty
+                  ? 'Departamento não informado'
+                  : department,
+              style: style,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  /// Badge de Status com cor e ponto luminoso
-  Widget _buildStatusBadge(TicketStatus status) {
-    Color bg;
-    Color border;
-    Color text;
-    String label;
+  Widget _buildStatusBadge(TicketStatus status) =>
+      AppStatusBadge(status: status);
 
-    switch (status) {
-      case TicketStatus.newTicket:
-        text = context.appPalette.error;
-        bg = text.withValues(alpha: 0.12);
-        border = text.withValues(alpha: 0.3);
-        label = status.label;
-        break;
-      case TicketStatus.inProgress:
-        text = context.appPalette.primary;
-        bg = text.withValues(alpha: 0.12);
-        border = text.withValues(alpha: 0.3);
-        label = status.label;
-        break;
-      case TicketStatus.solved:
-        bg = const Color(0x26FFD166);
-        border = const Color(0x4DFFD166);
-        text = const Color(0xFFFFD166);
-        label = status.label;
-        break;
-      case TicketStatus.closed:
-        text = context.appPalette.textSecondary;
-        bg = text.withValues(alpha: 0.1);
-        border = text.withValues(alpha: 0.2);
-        label = status.label;
-        break;
-    }
-
+  Widget _statePanel({required IconData icon, required Widget body}) {
+    final palette = context.appPalette;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: border, width: 1.0),
+        color: palette.cardBackground,
+        borderRadius: AppSpacing.borderRadiusCard,
+        border: Border.all(color: palette.cardBorder),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
         children: [
-          if (!status.isClosed) ...[
-            Container(
-              width: 5,
-              height: 5,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: text),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            label.toUpperCase(),
-            style: AppFonts.sans(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: text,
-            ),
-          ),
+          Icon(icon, size: 36, color: palette.textSecondary),
+          const SizedBox(height: 12),
+          body,
         ],
       ),
     );
   }
 
   Widget _buildLoadError() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
-      child: Column(
+    return _statePanel(
+      icon: Icons.cloud_off_rounded,
+      body: Column(
         children: [
-          Icon(
-            Icons.cloud_off_rounded,
-            size: 42,
-            color: context.appPalette.textSecondary,
+          Text(
+            _loadError!,
+            textAlign: TextAlign.center,
+            style: context.appTextStyles.screenSubtitle,
           ),
-          const SizedBox(height: 12),
-          Text(_loadError!, style: context.appTextStyles.screenSubtitle),
           const SizedBox(height: 10),
           TextButton(
             onPressed: BackendConfig.isConfigured ? _loadTickets : null,
@@ -954,7 +705,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     );
   }
 
-  /// Estado Vazio
+  /// Estado vazio
   Widget _buildEmptyState() {
     final (icon, message) = widget.queueMode
         ? switch (_queueFilter) {
@@ -982,25 +733,12 @@ class _TicketsScreenState extends State<TicketsScreen> {
             'Nenhum chamado encerrado encontrado.',
           );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 48.0, horizontal: 24.0),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 48, color: context.appPalette.textSecondary),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: AppFonts.sans(
-              fontSize: 14,
-              color: context.appPalette.textSecondary,
-            ),
-          ),
-        ],
+    return _statePanel(
+      icon: icon,
+      body: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: context.appTextStyles.screenSubtitle,
       ),
     );
   }
