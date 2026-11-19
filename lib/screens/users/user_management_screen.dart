@@ -329,91 +329,96 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   @override
   Widget build(BuildContext context) {
     final members = _visibleMembers;
+    final navigation = AppBottomNavBar(
+      showCompanyTab: true,
+      showQueueTab: true,
+      showProjectsTab: true,
+      currentIndex: _currentNavIndex,
+      onTap: (index) {
+        if (index == _currentNavIndex && Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else if (index == 0) {
+          Navigator.popUntil(context, (route) => route.isFirst);
+        } else if (index == 1 || index == 2) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => TicketsScreen(
+                isAdmin: true,
+                canAccessQueue: true,
+                queueMode: index == 2,
+              ),
+            ),
+          );
+        } else if (index == 3) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ProfileScreen(isAdmin: true, canAccessQueue: true),
+            ),
+          );
+        } else if (index == 5) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ProjectsScreen(isAdmin: true, canAccessQueue: true),
+            ),
+          );
+        }
+      },
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        showCompanyTab: true,
-        showQueueTab: true,
-        showProjectsTab: true,
-        currentIndex: _currentNavIndex,
-        onTap: (index) {
-          if (index == _currentNavIndex && Navigator.canPop(context)) {
-            Navigator.pop(context);
-          } else if (index == 0) {
-            Navigator.popUntil(context, (route) => route.isFirst);
-          } else if (index == 1 || index == 2) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => TicketsScreen(
-                  isAdmin: true,
-                  canAccessQueue: true,
-                  queueMode: index == 2,
-                ),
-              ),
-            );
-          } else if (index == 3) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    const ProfileScreen(isAdmin: true, canAccessQueue: true),
-              ),
-            );
-          } else if (index == 5) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    const ProjectsScreen(isAdmin: true, canAccessQueue: true),
-              ),
-            );
-          }
-        },
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _loadMembers,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Gestão de Usuários',
-                        style: context.appTextStyles.screenTitle.copyWith(
-                          fontSize: 24,
+      bottomNavigationBar: navigation,
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(
+          child: RefreshIndicator(
+            onRefresh: _loadMembers,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Gestão de Usuários',
+                          style: context.appTextStyles.screenTitle.copyWith(
+                            fontSize: 24,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Gerencie acessos e permissões no sistema.',
-                        style: context.appTextStyles.screenSubtitle,
-                      ),
-                      const SizedBox(height: 18),
-                      _buildSearchBar(),
-                      const SizedBox(height: 14),
-                      _buildFilterChips(),
-                      const SizedBox(height: 24),
-                      if (_loading)
-                        Center(child: CircularProgressIndicator())
-                      else if (_loadError != null)
-                        _buildMessage(_loadError!, retry: _loadMembers)
-                      else if (members.isEmpty)
-                        _buildMessage('Nenhum usuário encontrado.')
-                      else
-                        ...members.map(_buildMemberCard),
-                      const SizedBox(height: 24),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          'Gerencie acessos e permissões no sistema.',
+                          style: context.appTextStyles.screenSubtitle,
+                        ),
+                        const SizedBox(height: 18),
+                        _buildSearchBar(),
+                        const SizedBox(height: 14),
+                        _buildFilterChips(),
+                        const SizedBox(height: 24),
+                        if (_loading)
+                          Center(child: CircularProgressIndicator())
+                        else if (_loadError != null)
+                          _buildMessage(_loadError!, retry: _loadMembers)
+                        else if (members.isEmpty)
+                          _buildMessage('Nenhum usuário encontrado.')
+                        else
+                          ...members.map(_buildMemberCard),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

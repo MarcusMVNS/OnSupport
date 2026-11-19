@@ -236,16 +236,17 @@ class _TicketsScreenState extends State<TicketsScreen> {
         ? _tickets.where((t) => !t.status.isClosed).toList()
         : _tickets.where((t) => t.status.isClosed).toList();
 
+    final navigation = AppBottomNavBar(
+      currentIndex: _currentNavIndex,
+      showCompanyTab: widget.isAdmin,
+      showQueueTab: widget.canAccessQueue,
+      showProjectsTab: widget.canAccessQueue,
+      onTap: _handleNavTap,
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: _currentNavIndex,
-        showCompanyTab: widget.isAdmin,
-        showQueueTab: widget.canAccessQueue,
-        showProjectsTab: widget.canAccessQueue,
-        onTap: _handleNavTap,
-      ),
+      bottomNavigationBar: navigation,
       floatingActionButton: isDesktop || widget.queueMode
           ? null
           : FloatingActionButton(
@@ -256,69 +257,73 @@ class _TicketsScreenState extends State<TicketsScreen> {
               shape: const CircleBorder(),
               child: Icon(Icons.add_rounded, size: 30),
             ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop
-                ? AppSpacing.marginDesktop
-                : AppSpacing.marginMobile,
-            vertical: 20.0,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Cabeçalho da Tela (Título + Subtítulo + Botão Desktop)
-                  _buildHeaderSection(isDesktop),
-                  const SizedBox(height: 18),
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop
+                  ? AppSpacing.marginDesktop
+                  : AppSpacing.marginMobile,
+              vertical: 20.0,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // 1. Cabeçalho da Tela (Título + Subtítulo + Botão Desktop)
+                    _buildHeaderSection(isDesktop),
+                    const SizedBox(height: 18),
 
-                  // 2. Abas de Filtro (Ativos / Encerrados)
-                  if (widget.queueMode) ...[
-                    _buildQueueFilters(),
-                    const SizedBox(height: 20),
-                  ] else ...[
-                    _buildFilterTabs(),
-                    const SizedBox(height: 20),
-                  ],
+                    // 2. Abas de Filtro (Ativos / Encerrados)
+                    if (widget.queueMode) ...[
+                      _buildQueueFilters(),
+                      const SizedBox(height: 20),
+                    ] else ...[
+                      _buildFilterTabs(),
+                      const SizedBox(height: 20),
+                    ],
 
-                  // 3. Grid / Lista de Chamados
-                  if (_loading)
-                    Center(child: CircularProgressIndicator())
-                  else if (_loadError != null)
-                    _buildLoadError()
-                  else if (filteredTickets.isEmpty)
-                    _buildEmptyState()
-                  else if (isDesktop)
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        mainAxisExtent: widget.queueMode ? 286 : 220,
+                    // 3. Grid / Lista de Chamados
+                    if (_loading)
+                      Center(child: CircularProgressIndicator())
+                    else if (_loadError != null)
+                      _buildLoadError()
+                    else if (filteredTickets.isEmpty)
+                      _buildEmptyState()
+                    else if (isDesktop)
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          mainAxisExtent: widget.queueMode ? 286 : 220,
+                        ),
+                        itemCount: filteredTickets.length,
+                        itemBuilder: (context, index) {
+                          return _buildTicketCard(filteredTickets[index]);
+                        },
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: filteredTickets.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 14),
+                        itemBuilder: (context, index) {
+                          return _buildTicketCard(filteredTickets[index]);
+                        },
                       ),
-                      itemCount: filteredTickets.length,
-                      itemBuilder: (context, index) {
-                        return _buildTicketCard(filteredTickets[index]);
-                      },
-                    )
-                  else
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredTickets.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        return _buildTicketCard(filteredTickets[index]);
-                      },
-                    ),
 
-                  const SizedBox(height: 40),
-                ],
+                    const SizedBox(height: 40),
+                  ],
+                ),
               ),
             ),
           ),

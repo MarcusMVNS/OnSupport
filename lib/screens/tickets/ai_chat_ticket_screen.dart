@@ -478,104 +478,109 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
 
+    final navigation = AppBottomNavBar(
+      currentIndex: _currentNavIndex,
+      showCompanyTab: widget.isAdmin,
+      showQueueTab: widget.canAccessQueue,
+      showProjectsTab: widget.canAccessQueue,
+      onTap: _handleNavTap,
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: _currentNavIndex,
-        showCompanyTab: widget.isAdmin,
-        showQueueTab: widget.canAccessQueue,
-        showProjectsTab: widget.canAccessQueue,
-        onTap: _handleNavTap,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop
-                  ? AppSpacing.marginDesktop
-                  : AppSpacing.marginMobile,
-              vertical: 16.0,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 780),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.appPalette.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(20.0),
-                  border: Border.all(
-                    color: context.appPalette.cardBorder,
-                    width: 1.0,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
+      bottomNavigationBar: navigation,
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isDesktop
+                    ? AppSpacing.marginDesktop
+                    : AppSpacing.marginMobile,
+                vertical: 16.0,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.appPalette.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(20.0),
+                    border: Border.all(
+                      color: context.appPalette.cardBorder,
+                      width: 1.0,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20.0),
-                  child: Column(
-                    children: [
-                      // 1. Header do Chatbot
-                      _buildChatHeader(),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 24,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20.0),
+                    child: Column(
+                      children: [
+                        // 1. Header do Chatbot
+                        _buildChatHeader(),
 
-                      // 2. Área de Mensagens
-                      Expanded(
-                        child: ListView(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0,
-                            vertical: 18.0,
-                          ),
-                          children: [
-                            // Timestamp Centralizado
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12.0,
-                                  vertical: 4.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: context.appPalette.surfaceContainer,
-                                  borderRadius: BorderRadius.circular(12.0),
-                                  border: Border.all(
-                                    color: context.appPalette.cardBorder,
-                                    width: 1.0,
+                        // 2. Área de Mensagens
+                        Expanded(
+                          child: ListView(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16.0,
+                              vertical: 18.0,
+                            ),
+                            children: [
+                              // Timestamp Centralizado
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12.0,
+                                    vertical: 4.0,
                                   ),
-                                ),
-                                child: Text(
-                                  'Hoje, 14:32',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    color: context.appPalette.textSecondary,
+                                  decoration: BoxDecoration(
+                                    color: context.appPalette.surfaceContainer,
+                                    borderRadius: BorderRadius.circular(12.0),
+                                    border: Border.all(
+                                      color: context.appPalette.cardBorder,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Hoje, 14:32',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      color: context.appPalette.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 20),
+                              const SizedBox(height: 20),
 
-                            // Mensagens do Chat
-                            ..._messages.map((msg) {
-                              if (msg.sender == ChatSender.user) {
-                                return _buildUserMessage(msg.text);
-                              } else {
-                                return _buildAiMessage(
-                                  msg.text,
-                                  hasActions: msg.hasActionButtons,
-                                );
-                              }
-                            }),
-                            if (_isLoadingTriage) _buildLoadingMessage(),
-                          ],
+                              // Mensagens do Chat
+                              ..._messages.map((msg) {
+                                if (msg.sender == ChatSender.user) {
+                                  return _buildUserMessage(msg.text);
+                                } else {
+                                  return _buildAiMessage(
+                                    msg.text,
+                                    hasActions: msg.hasActionButtons,
+                                  );
+                                }
+                              }),
+                              if (_isLoadingTriage) _buildLoadingMessage(),
+                            ],
+                          ),
                         ),
-                      ),
 
-                      // 3. Barra de Digitação de Mensagem
-                      _buildChatInput(),
-                    ],
+                        // 3. Barra de Digitação de Mensagem
+                        _buildChatInput(),
+                      ],
+                    ),
                   ),
                 ),
               ),

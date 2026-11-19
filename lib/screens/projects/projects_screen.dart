@@ -133,16 +133,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
+    final navigation = AppBottomNavBar(
+      currentIndex: _currentNavIndex,
+      showCompanyTab: widget.isAdmin,
+      showQueueTab: widget.canAccessQueue,
+      showProjectsTab: true,
+      onTap: _handleNavTap,
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: const AppTopBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: _currentNavIndex,
-        showCompanyTab: widget.isAdmin,
-        showQueueTab: widget.canAccessQueue,
-        showProjectsTab: true,
-        onTap: _handleNavTap,
-      ),
+      bottomNavigationBar: navigation,
       floatingActionButton: widget.isAdmin && !isDesktop
           ? FloatingActionButton(
               tooltip: 'Criar projeto',
@@ -152,32 +153,36 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               child: const Icon(Icons.add_rounded),
             )
           : null,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _loadProjects,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop
-                  ? AppSpacing.marginDesktop
-                  : AppSpacing.marginMobile,
-              vertical: 24,
-            ),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 980),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(isDesktop),
-                      const SizedBox(height: 22),
-                      _buildContent(),
-                    ],
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(
+          child: RefreshIndicator(
+            onRefresh: _loadProjects,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.symmetric(
+                horizontal: isDesktop
+                    ? AppSpacing.marginDesktop
+                    : AppSpacing.marginMobile,
+                vertical: 24,
+              ),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 980),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(isDesktop),
+                        const SizedBox(height: 22),
+                        _buildContent(),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

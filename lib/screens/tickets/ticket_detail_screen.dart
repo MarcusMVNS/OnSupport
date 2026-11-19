@@ -789,17 +789,22 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    final navigation = AppBottomNavBar(
+      currentIndex: _currentNavIndex,
+      showCompanyTab: widget.isAdmin,
+      showQueueTab: widget.canAccessQueue,
+      showProjectsTab: widget.canAccessQueue,
+      onTap: _handleNavTap,
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: _currentNavIndex,
-        showCompanyTab: widget.isAdmin,
-        showQueueTab: widget.canAccessQueue,
-        showProjectsTab: widget.canAccessQueue,
-        onTap: _handleNavTap,
+      bottomNavigationBar: navigation,
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(child: _buildBody()),
       ),
-      body: SafeArea(child: _buildBody()),
     );
   }
 

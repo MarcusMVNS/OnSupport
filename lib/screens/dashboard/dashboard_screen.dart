@@ -249,35 +249,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width > 768;
+    final navigation = AppBottomNavBar(
+      currentIndex: 0,
+      showCompanyTab: _isAdmin,
+      showQueueTab: _canAccessQueue,
+      showProjectsTab: _canAccessQueue,
+      onTap: _handleNavTap,
+    );
     return Scaffold(
       backgroundColor: context.appPalette.background,
       appBar: _buildTopAppBar(),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: 0,
-        showCompanyTab: _isAdmin,
-        showQueueTab: _canAccessQueue,
-        showProjectsTab: _canAccessQueue,
-        onTap: _handleNavTap,
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => _loadDashboard(showLoader: false),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: desktop
-                  ? AppSpacing.marginDesktop
-                  : AppSpacing.marginMobile,
-              vertical: 22,
-            ),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _buildContent(desktop),
-                ),
+      bottomNavigationBar: navigation,
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        SafeArea(
+          child: RefreshIndicator(
+            onRefresh: () => _loadDashboard(showLoader: false),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.symmetric(
+                horizontal: desktop
+                    ? AppSpacing.marginDesktop
+                    : AppSpacing.marginMobile,
+                vertical: 22,
               ),
-            ],
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: _buildContent(desktop),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

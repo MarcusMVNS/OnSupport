@@ -451,42 +451,47 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = context.appPalette;
+    final navigation = widget.onboardingRequired
+        ? null
+        : AppBottomNavBar(
+            showCompanyTab: true,
+            showQueueTab: true,
+            showProjectsTab: true,
+            currentIndex: 4,
+            onTap: _handleNavigation,
+          );
     return Scaffold(
       backgroundColor: palette.background,
       appBar: widget.onboardingRequired ? null : const AppTopBar(),
-      bottomNavigationBar: widget.onboardingRequired
-          ? null
-          : AppBottomNavBar(
-              showCompanyTab: true,
-              showQueueTab: true,
-              showProjectsTab: true,
-              currentIndex: 4,
-              onTap: _handleNavigation,
-            ),
-      body: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 340,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -0.7),
-                    radius: 1,
-                    colors: [
-                      palette.primary.withValues(alpha: 0.09),
-                      Colors.transparent,
-                    ],
+      bottomNavigationBar: navigation,
+      body: AppBottomNavBar.frame(
+        context,
+        navigation,
+        Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 340,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, -0.7),
+                      radius: 1,
+                      colors: [
+                        palette.primary.withValues(alpha: 0.09),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          SafeArea(child: _buildBody()),
-        ],
+            SafeArea(child: _buildBody()),
+          ],
+        ),
       ),
     );
   }

@@ -536,21 +536,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final navigation = widget.onboardingRequired
+        ? null
+        : AppBottomNavBar(
+            currentIndex: 3,
+            showCompanyTab: widget.isAdmin,
+            showQueueTab: widget.canAccessQueue,
+            showProjectsTab: widget.canAccessQueue,
+            onTap: _handleNavigation,
+          );
     return PopScope<void>(
       canPop: !widget.onboardingRequired,
       child: Scaffold(
         backgroundColor: context.appPalette.background,
         appBar: _buildAppBar(),
-        bottomNavigationBar: widget.onboardingRequired
-            ? null
-            : AppBottomNavBar(
-                currentIndex: 3,
-                showCompanyTab: widget.isAdmin,
-                showQueueTab: widget.canAccessQueue,
-                showProjectsTab: widget.canAccessQueue,
-                onTap: _handleNavigation,
-              ),
-        body: SafeArea(child: _buildBody()),
+        bottomNavigationBar: navigation,
+        body: AppBottomNavBar.frame(
+          context,
+          navigation,
+          SafeArea(child: _buildBody()),
+        ),
       ),
     );
   }
