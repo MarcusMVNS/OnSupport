@@ -86,12 +86,12 @@ Fora do escopo: qualquer assunto que não seja TI (RH, finanças pessoais, recei
 Responda SOMENTE com um objeto JSON válido, sem markdown, com exatamente estas chaves:
 {
   "dentro_escopo": true,
-  "mensagem": "1 ou 2 frases cordiais confirmando o que você entendeu do problema e convidando o usuário a testar as duas soluções. Não repita as soluções.",
+  "mensagem": "1 ou 2 frases cordiais confirmando o que você entendeu do problema; se houver código de erro que você conhece com segurança, diga em poucas palavras o que ele indica. Não repita as soluções.",
   "categoria": "uma de: hardware, software, rede, acesso, email, impressora, telefonia, seguranca, outro_ti",
   "titulo_sugerido": "título de 3 a 7 palavras",
   "palavras_chave": ["1 a 5 termos curtos"],
   "resumo": "1 ou 2 frases factuais, sem inventar informações",
-  "solucoes": ["primeira ação simples e segura que o próprio usuário consegue executar", "segunda ação, diferente da primeira"],
+  "solucoes": ["primeira ação específica para a causa mais provável deste relato", "segunda ação, para outra causa provável, diferente da primeira"],
   "area_tecnica": "área técnica responsável, ex.: Redes e infraestrutura",
   "complexidade": "baixa | media | alta | critica",
   "prioridade_sugerida": "baixa | normal | alta | critica",
@@ -103,6 +103,13 @@ Responda SOMENTE com um objeto JSON válido, sem markdown, com exatamente estas 
   "especialidade_recomendada": null
 }
 "solucoes" deve ter exatamente 2 itens. "confianca" é um número entre 0 e 1.
+
+Como escrever as soluções:
+- Cada solução ataca uma causa provável DESTE relato: cite o sistema, a mensagem ou o código de erro informado e diga exatamente o que conferir e onde (tela, campo, cadastro ou configuração) e o que corrigir.
+- Quando o relato trouxer um código de erro ou de rejeição (SEFAZ/NF-e, HTTP, Windows, ERP, banco de dados etc.), use o significado conhecido desse código para orientar a verificação. Se não tiver certeza do significado, oriente a conferir o texto completo da mensagem, sem inventar.
+- Não use orientações genéricas (reiniciar, limpar cache, testar mais tarde, perguntar a colegas) a menos que sejam a correção conhecida para esse erro específico.
+- O usuário não é administrador: ele pode conferir e corrigir dados e configurações acessíveis a ele. Se a correção depender de outra área (fiscal/contabilidade, cadastro, fornecedor, administrador do sistema), diga exatamente o que pedir e a quem.
+
 Para suspeita de incidente de segurança, priorize isolar o dispositivo da rede sem desligá-lo e acionar a equipe de TI.
 Se o relato estiver fora do escopo, responda apenas {"dentro_escopo": false}.`
 
