@@ -19,6 +19,7 @@ import '../projects/projects_screen.dart';
 import '../tickets/tickets_screen.dart';
 import 'avatar_picker.dart';
 import 'avatar_selection.dart';
+import 'remote_access_card.dart';
 import 'profile_validation.dart';
 
 /// Edits an authenticated profile and becomes the only mounted page while the
@@ -46,6 +47,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _departmentController = TextEditingController();
+
+  /// Departamentos ativos cadastrados pelo super-admin. Vazio = campo livre.
+  List<String> _departmentOptions = const [];
   final _phoneController = TextEditingController();
   final _extensionController = TextEditingController();
 
@@ -109,7 +113,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       _applyProfile(profile);
       setState(() => _isLoading = false);
-      await _loadPhotoUrl(profile['foto_caminho'] as String?);
+      await Future.wait([
+        _loadPhotoUrl(profile['foto_caminho'] as String?),
+        _loadDepartmentOptions(),
+      ]);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -117,6 +124,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _loadError = _friendlyError(error, loading: true);
       });
     }
+  }
+
+  Future<void> _loadDepartmentOptions() async {
+    try {
+      final rows = await _repository.listDepartments(activeOnly: true);
+      if (!mounted) return;
+      setState(() {
+        _departmentOptions = [
+          for (final row in rows)
+            if (row['nome'] is String) row['nome'] as String,
+        ];
+      });
+    } catch (_) {
+      // Sem a lista, o campo continua livre e o banco valida ao salvar.
+    }
+  }
+
+  String? _matchingDepartment(String value) {
+    final normalized = value.trim().toLowerCase();
+    for (final option in _departmentOptions) {
+      if (option.toLowerCase() == normalized) return option;
+    }
+    return null;
+  }
+
+  Widget _buildDepartmentField() {
+    if (_departmentOptions.isEmpty) {
+      return _field(
+        controller: _departmentController,
+        label: 'Departamento *',
+        hint: 'Ex.: Financeiro',
+        icon: Icons.account_tree_outlined,
+        validator: ProfileValidation.department,
+        capitalization: TextCapitalization.words,
+        maxLength: 80,
+      );
+    }
+    final current = _departmentController.text.trim();
+    final selected = _matchingDepartment(current);
+    return DropdownButtonFormField<String>(
+      key: ValueKey('departamento-$selected-${_departmentOptions.length}'),
+      initialValue: selected,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: 'Departamento *',
+        prefixIcon: const Icon(Icons.account_tree_outlined, size: 19),
+        helperText: selected == null && current.isNotEmpty
+            ? '"$current" não está mais na lista. Selecione um departamento.'
+            : null,
+        helperMaxLines: 2,
+      ),
+      items: [
+        for (final option in _departmentOptions)
+          DropdownMenuItem(value: option, child: Text(option)),
+      ],
+      validator: (value) =>
+          value == null ? 'Selecione o seu departamento.' : null,
+      onChanged: (value) {
+        if (value == null) return;
+        setState(() => _departmentController.text = value);
+      },
+    );
   }
 
   void _applyProfile(Map<String, dynamic> profile) {
@@ -597,6 +666,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               _buildPreferencesCard(),
                               if (!widget.onboardingRequired) ...[
                                 const SizedBox(height: 20),
+                                const RemoteAccessCard(),
+                                const SizedBox(height: 20),
                                 _buildSecurityCard(),
                               ],
                             ],
@@ -609,6 +680,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 20),
                     _buildPreferencesCard(),
                     if (!widget.onboardingRequired) ...[
+                      const SizedBox(height: 20),
+                      const RemoteAccessCard(),
                       const SizedBox(height: 20),
                       _buildSecurityCard(),
                     ],
@@ -921,15 +994,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             readOnly: true,
           ),
           const SizedBox(height: 14),
-          _field(
-            controller: _departmentController,
-            label: 'Departamento *',
-            hint: 'Ex.: Financeiro',
-            icon: Icons.account_tree_outlined,
-            validator: ProfileValidation.department,
-            capitalization: TextCapitalization.words,
-            maxLength: 80,
-          ),
+          _buildDepartmentField(),
           const SizedBox(height: 14),
           _field(
             controller: _phoneController,

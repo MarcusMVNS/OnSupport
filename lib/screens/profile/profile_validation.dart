@@ -6,19 +6,11 @@ import '../../core/validation/image_file_validation.dart';
 abstract final class ProfileValidation {
   static const int maxAvatarBytes = ImageFileValidation.maxBytes;
 
-  static String? fullName(String? value) => _requiredText(
-    value,
-    label: 'nome completo',
-    min: 2,
-    max: 120,
-  );
+  static String? fullName(String? value) =>
+      _requiredText(value, label: 'nome completo', min: 2, max: 120);
 
-  static String? department(String? value) => _requiredText(
-    value,
-    label: 'departamento',
-    min: 2,
-    max: 80,
-  );
+  static String? department(String? value) =>
+      _requiredText(value, label: 'departamento', min: 2, max: 80);
 
   static String? phone(String? value) {
     final text = value?.trim() ?? '';

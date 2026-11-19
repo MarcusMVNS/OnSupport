@@ -10,7 +10,12 @@ Aplicativo Flutter de suporte com back-end Supabase (PostgreSQL e Auth).
 - A gestão de usuários permite definir papel e várias áreas para cada técnico. A triagem de TI cria chamados categorizados, a fila reúne as áreas do técnico e as interações registram um ou mais responsáveis. O requerente decide se a solução encerra ou reabre o atendimento.
 - O dashboard usa dados reais, períodos de 7, 30 ou 90 dias e indicadores próprios para requerente, técnico e super-admin.
 - O banco usa um modelo snowflake para suporte: chamados apontam para áreas, áreas pertencem a domínios e as relações N:N de técnicos e palavras-chave ficam em tabelas associativas.
-- A empresa possui cadastro institucional, fiscal, contato e endereço validados, além de logo privada. Super-admins concluem esses dados antes de acessar as funções administrativas.
+- A empresa possui cadastro institucional, fiscal e de contato validados, endereço opcional e logo privada. Super-admins concluem os dados obrigatórios antes de acessar as funções administrativas.
+- Na tela **Empresa**, o super-admin cadastra áreas de atuação próprias e departamentos. As áreas próprias podem ser atribuídas a técnicos e projetos, e a triagem com IA direciona chamados para elas usando a descrição informada. Com departamentos ativos cadastrados, o perfil passa a oferecer uma lista em vez de texto livre; renomear um departamento atualiza os perfis que o utilizam.
+- O usuário pode informar no cadastro ou no Perfil a ferramenta e o código de acesso remoto. O técnico vê e copia esse código no detalhe dos chamados que pode atender; o requerente nunca informa a senha da ferramenta.
+- No detalhe do chamado, o **Assistente IA do analista** funciona como a triagem: o técnico descreve o que já tentou ou observou, e a IA responde com hipótese, passos e verificação, sempre diferentes das orientações já registradas (triagem, sugestões, análises e respostas anteriores). A conversa fica salva no chamado e não é exibida ao requerente.
+- Os cadastros de empresa e de usuário exigem o aceite dos Termos de Uso; a versão aceita e a data ficam nos metadados da conta.
+- **Esqueci a senha?** envia um código de verificação por e-mail e permite definir uma nova senha no próprio aplicativo. O acesso continua exigindo o código da empresa no login.
 - A visualização do chamado emite um comprovante público ou um relatório técnico em PDF A4, com prévia e impressão pela plataforma. O modelo técnico preserva a mesma autorização por empresa, papel e área usada no chamado.
 - O módulo Projetos permite ao super-admin cadastrar períodos, áreas e participantes. Cada projeto possui um Kanban persistente com as etapas A fazer, Em andamento e Concluída; técnicos consultam e colaboram somente quando estão atribuídos e continuam atuando na área selecionada.
 
@@ -40,8 +45,13 @@ Aplicativo Flutter de suporte com back-end Supabase (PostgreSQL e Auth).
 22. Execute `supabase/migrations/202610010001_projetos_detalhados.sql`. Ela adiciona responsáveis, previsão com data e hora, histórico de alterações e encerramento protegido dos projetos. O encerramento exige todas as tarefas concluídas e transforma o quadro em somente leitura.
 22. Em Authentication, habilite login por e-mail e senha mínima de 8 caracteres. Durante o desenvolvimento, a confirmação pode ficar desativada; para produção, configure SMTP e reative-a.
 23. Copie `config/supabase.example.json` para `config/supabase.json` e preencha URL e chave **publishable** do painel Connect. Nunca coloque `service_role` ou chave secreta no aplicativo. O arquivo local é ignorado pelo Git; a proteção depende de RLS, pois a chave pública é distribuída no app.
-24. Publique novamente a Edge Function `triagem-ti` e configure `OPENAI_API_KEY`, ou use `TRIAGEM_MOCK=true` enquanto estiver testando sem consumo da API. A mesma função atende a triagem inicial e as duas sugestões adicionais solicitadas pela equipe.
-25. Execute:
+24. Execute `supabase/migrations/202611080001_camada_ia_gratuita.sql`. Ela acrescenta a classificação estruturada e o histórico privado de análises técnicas, sem liberar escrita direta ao aplicativo.
+25. Execute `supabase/migrations/202611140001_endereco_empresa_opcional.sql`. Ela torna o endereço da empresa opcional: CEP, logradouro, número, bairro, cidade e UF deixam de bloquear o cadastro institucional, mas continuam validados quando informados. Empresas que estavam bloqueadas somente pelo endereço são liberadas.
+26. Execute `supabase/migrations/202611140002_areas_e_departamentos_da_empresa.sql`. Ela permite ao super-admin cadastrar áreas de atuação próprias da empresa (além das 9 padrão) e departamentos. Gatilhos impedem que técnicos, projetos, chamados e triagens usem áreas de outra empresa. Publique novamente a função `triagem-ti` para que a IA direcione chamados às áreas próprias.
+27. Execute `supabase/migrations/202611140003_acesso_remoto_e_assistente_ia.sql`. Ela cria o código de acesso remoto do usuário (AnyDesk, TeamViewer, RustDesk, Chrome Remote Desktop ou outra ferramenta), visível só ao próprio usuário, ao super-admin e, no detalhe do chamado, a quem pode atendê-lo; e o histórico privado do assistente de IA do analista. Publique novamente a função `triagem-ti`.
+28. Em Authentication → Email Templates → **Reset Password**, use o assunto `Código de recuperação de senha - OnSupport` e o conteúdo de `supabase/templates/recuperar_senha.html`. O aplicativo redefine a senha com o código (`{{ .Token }}`) enviado por e-mail, sem depender de link ou deep link. Configure antes um SMTP próprio em Authentication → SMTP Settings: no plano gratuito o Supabase só permite editar templates com SMTP próprio, e o SMTP padrão só entrega para membros da equipe do projeto, com limite de poucos e-mails por hora.
+29. Configure a cascata de IA gratuita e publique novamente a Edge Function `triagem-ti` (veja **Cascata de IA** abaixo). Nunca adicione chave de provedor ao Flutter.
+30. Execute:
 
 ```powershell
 flutter pub get
@@ -54,10 +64,49 @@ No Windows, habilite **Modo de Desenvolvedor** se o Flutter informar que plugins
 
 Sem configuração, as telas abrem para desenvolvimento, mas login e cadastro não liberam acesso simulado.
 
+## Cascata de IA
+
+A triagem, as sugestões adicionais e a análise técnica usam somente provedores com plano gratuito, todos pela API compatível com OpenAI. A função tenta cada provedor e, dentro dele, cada modelo, na ordem de `AI_PROVIDER_ORDER` (padrão `groq,gemini,mistral,openrouter,cloudflare,ollama,mock`):
+
+- Uma resposta só é aceita depois de passar pelo contrato JSON. Limite (429), chave recusada, modelo removido, timeout, JSON inválido ou resposta incompleta fazem a cascata seguir para a próxima opção.
+- Provedores que devolvem limite ou chave inválida ficam bloqueados por alguns minutos (respeitando `Retry-After`), para não gastar o orçamento de tempo da requisição (`AI_TOTAL_BUDGET_MS`).
+- Provedores sem chave são ignorados. No OpenRouter somente `openrouter/free` e modelos `:free` são aceitos.
+- Se nenhum provedor responder, o `mock` local classifica o relato por palavras-chave, sem chamar API. Sem `mock` na lista, a função devolve `503 ia_indisponivel`.
+- O modelo que respondeu fica registrado em `modelo_ia` (ex.: `groq:llama-3.3-70b-versatile`). Os logs registram somente a trilha de tentativas, nunca o relato.
+
+Basta uma chave para funcionar; mais chaves aumentam a disponibilidade. Copie `supabase/functions/.env.example` para `supabase/functions/.env` (ignorado pelo Git), preencha as chaves e publique:
+
+```powershell
+# Opcional: testa cada provedor com suas chaves antes de publicar
+deno run --allow-net --allow-env --env-file=supabase/functions/.env supabase/functions/triagem-ti/diagnostico.ts "Minha VPN não conecta"
+
+supabase secrets set --env-file supabase/functions/.env
+supabase functions deploy triagem-ti
+```
+
+Para continuar sem custo: não faça upgrade de plano no Groq, use um projeto do Google AI Studio sem faturamento, e mantenha o Cloudflare no plano Workers Free. No nível gratuito do Gemini, o Google pode usar os prompts para melhorar produtos; remova `gemini` da ordem se isso não for aceitável para os dados da empresa.
+
+Os testes da cascata não acessam a rede: `deno test supabase/functions/triagem-ti/`.
+
+## Hospedagem web (Vercel, plano gratuito)
+
+O app é publicado como site estático: o Flutter gera `build/web` e a Vercel apenas serve os arquivos. A Edge Function já responde ao CORS do navegador.
+
+```powershell
+flutter build web --release --dart-define-from-file=config/supabase.json
+$env:VERCEL_TOKEN = "<token de https://vercel.com/account/tokens>"
+python scripts/deploy_vercel.py            # produção
+python scripts/deploy_vercel.py --preview  # prévia
+```
+
+`web/vercel.json` define cabeçalhos de segurança e evita cache dos arquivos que mudam a cada versão. O workflow `.github/workflows/deploy-web.yml` repete análise, testes, build e deploy a cada push na `main`; cadastre no GitHub os secrets `VERCEL_TOKEN`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`.
+
+Depois do primeiro deploy, em Authentication → URL Configuration, use a URL da Vercel como **Site URL** e inclua-a em **Redirect URLs**, para que os e-mails de confirmação apontem para o site publicado.
+
 ## Primeiro acesso
 
 1. Use **Registrar Empresa e Admin** na tela de login. Ao concluir, copie o código exibido na tela de sucesso e confirme o e-mail recebido.
-2. Entre como super-admin informando obrigatoriamente esse código. Primeiro conclua seu perfil e, em seguida, o cadastro institucional, fiscal, de contato e endereço da empresa. O restante do sistema será liberado após as duas validações.
+2. Entre como super-admin informando obrigatoriamente esse código. Primeiro conclua seu perfil e, em seguida, o cadastro institucional, fiscal e de contato da empresa (o endereço é opcional). O restante do sistema será liberado após as duas validações.
 3. Os demais usuários escolhem Requerente ou Técnico, cadastram-se com esse código, confirmam o e-mail e entram como `pendente`.
 4. Na Gestão de Usuários, o super-admin aprova o membro. Quando o papel for Técnico, também define uma ou mais áreas de atuação antes da ativação.
 5. O usuário consulta **Verificar Status** após a aprovação. No primeiro acesso ativo, ele precisa informar departamento e telefone antes de o dashboard ser liberado; o nome permanece o definido no cadastro.
@@ -89,6 +138,7 @@ Sem configuração, as telas abrem para desenvolvimento, mas login e cadastro n�
 - Mensagens públicas ficam na conversa compartilhada com o requerente. Notas técnicas usam tabela, função e política RLS próprias, são append-only e ficam visíveis somente para técnicos autorizados e super-admins da empresa.
 - Quando a triagem não resolve o problema, o requerente pode incluir um complemento e até cinco anexos JPEG, PNG, WebP, PDF ou TXT de 5 MB cada. Os arquivos ficam em bucket privado e aparecem cronologicamente no chamado por URL assinada temporária.
 - As duas orientações iniciais da IA permanecem visíveis dentro do chamado. A equipe pode solicitar lotes de duas sugestões adicionais baseadas no histórico público, complementos, notas internas e soluções anteriores; lotes repetidos são recusados e não são expostos ao requerente.
+- A camada de IA usa contratos JSON validados, limite por usuário e fallback. A classificação inicial registra área técnica, complexidade, prioridade sugerida e confiança; análises técnicas ficam em histórico privado, acessível somente a técnico autorizado da área ou super-admin. O requerente nunca recebe hipóteses, evidências, notas ou sugestões internas.
 - Requerentes emitem somente o **Comprovante do Chamado**, formado por campos públicos explicitamente permitidos. Técnicos autorizados e super-admins também podem emitir o **Relatório Técnico de Atendimento**, que inclui o contexto técnico já disponível na tela, uma área em branco para observações presenciais e assinaturas. Os PDFs são gerados sob demanda, não são armazenados no banco e não criam histórico.
 - Técnicos da área e super-admins podem informar uma previsão futura enquanto o chamado estiver Novo ou Em andamento. Cada alteração atribui o responsável, preserva o valor anterior no histórico e é apresentada ao requerente como estimativa, sem garantia de prazo. Uma solução só pode ser enviada depois que a previsão tiver sido registrada.
 - Somente o requerente do chamado aceita ou recusa a solução. Aceitar encerra o chamado; recusar exige justificativa e o devolve para `em_andamento`.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/backend/backend_action.dart';
 import '../pending_access/pending_access_screen.dart';
+import 'forgot_password_screen.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_text_field.dart';
@@ -164,10 +165,7 @@ class _LoginScreenState extends State<LoginScreen>
                         color: palette.textLabel,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Código da Empresa',
-                        style: textStyles.fieldLabel,
-                      ),
+                      Text('Código da Empresa', style: textStyles.fieldLabel),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -237,7 +235,16 @@ class _LoginScreenState extends State<LoginScreen>
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8.0),
                       child: GestureDetector(
-                        onTap: () {},
+                        onTap: isSubmitting
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ForgotPasswordScreen(
+                                    initialEmail: _emailController.text,
+                                  ),
+                                ),
+                              ),
                         child: Text(
                           'Esqueci a senha?',
                           style: textStyles.linkText,

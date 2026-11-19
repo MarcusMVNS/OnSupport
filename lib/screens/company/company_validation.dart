@@ -35,19 +35,11 @@ abstract final class CompanyValidation {
     'TO',
   };
 
-  static String? tradeName(String? value) => _requiredText(
-    value,
-    label: 'nome da empresa',
-    min: 2,
-    max: 120,
-  );
+  static String? tradeName(String? value) =>
+      _requiredText(value, label: 'nome da empresa', min: 2, max: 120);
 
-  static String? legalName(String? value) => _requiredText(
-    value,
-    label: 'razão social',
-    min: 2,
-    max: 160,
-  );
+  static String? legalName(String? value) =>
+      _requiredText(value, label: 'razão social', min: 2, max: 160);
 
   static String? taxId(String? value) {
     final text = value?.trim() ?? '';
@@ -115,16 +107,12 @@ abstract final class CompanyValidation {
     return null;
   }
 
-  static String? description(String? value) => _optionalText(
-    value,
-    label: 'descrição',
-    max: 500,
-    allowLineBreaks: true,
-  );
+  static String? description(String? value) =>
+      _optionalText(value, label: 'descrição', max: 500, allowLineBreaks: true);
 
   static String? postalCode(String? value) {
     final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Informe o CEP da empresa.';
+    if (text.isEmpty) return null;
     if (!RegExp(r'^(?:[0-9]{8}|[0-9]{5}-[0-9]{3})$').hasMatch(text)) {
       return 'Use 8 números ou a máscara 00000-000.';
     }
@@ -133,16 +121,12 @@ abstract final class CompanyValidation {
     return null;
   }
 
-  static String? street(String? value) => _requiredText(
-    value,
-    label: 'logradouro',
-    min: 2,
-    max: 160,
-  );
+  static String? street(String? value) =>
+      _optionalText(value, label: 'logradouro', min: 2, max: 160);
 
   static String? addressNumber(String? value) {
     final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Informe o número do endereço.';
+    if (text.isEmpty) return null;
     if (text.length > 20) return 'O número deve ter no máximo 20 caracteres.';
     if (!RegExp(r'^[A-Za-z0-9.\-/ ]+$').hasMatch(text)) {
       return 'Use apenas letras, números, ponto, barra ou hífen.';
@@ -150,29 +134,18 @@ abstract final class CompanyValidation {
     return null;
   }
 
-  static String? addressComplement(String? value) => _optionalText(
-    value,
-    label: 'complemento',
-    max: 100,
-  );
+  static String? addressComplement(String? value) =>
+      _optionalText(value, label: 'complemento', max: 100);
 
-  static String? district(String? value) => _requiredText(
-    value,
-    label: 'bairro',
-    min: 2,
-    max: 100,
-  );
+  static String? district(String? value) =>
+      _optionalText(value, label: 'bairro', min: 2, max: 100);
 
-  static String? city(String? value) => _requiredText(
-    value,
-    label: 'cidade',
-    min: 2,
-    max: 100,
-  );
+  static String? city(String? value) =>
+      _optionalText(value, label: 'cidade', min: 2, max: 100);
 
   static String? state(String? value) {
     final text = value?.trim().toUpperCase() ?? '';
-    if (text.isEmpty) return 'Informe a UF.';
+    if (text.isEmpty) return null;
     if (!_brazilianStates.contains(text)) {
       return 'Informe uma UF brasileira válida, como SP.';
     }
@@ -212,6 +185,7 @@ abstract final class CompanyValidation {
     String? value, {
     required String label,
     required int max,
+    int min = 1,
     bool allowLineBreaks = false,
   }) {
     final text = value?.trim() ?? '';
@@ -219,7 +193,7 @@ abstract final class CompanyValidation {
     return _invalidText(
       text,
       label: label,
-      min: 1,
+      min: min,
       max: max,
       allowLineBreaks: allowLineBreaks,
     );
@@ -246,5 +220,4 @@ abstract final class CompanyValidation {
     }
     return null;
   }
-
 }

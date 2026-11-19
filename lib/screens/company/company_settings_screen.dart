@@ -18,6 +18,7 @@ import '../tickets/tickets_screen.dart';
 import '../users/user_management_screen.dart';
 import 'company_logo_picker.dart';
 import 'company_logo_selection.dart';
+import 'company_catalogs_section.dart';
 import 'company_validation.dart';
 
 /// Cadastro institucional e configurações da empresa, disponível ao
@@ -604,6 +605,23 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   ],
                   const SizedBox(height: 24),
                   _buildSaveBar(),
+                  if (!widget.onboardingRequired) ...[
+                    const SizedBox(height: 28),
+                    if (desktop)
+                      const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: CompanyAreasCard()),
+                          SizedBox(width: 20),
+                          Expanded(child: CompanyDepartmentsCard()),
+                        ],
+                      )
+                    else ...[
+                      const CompanyAreasCard(),
+                      const SizedBox(height: 20),
+                      const CompanyDepartmentsCard(),
+                    ],
+                  ],
                   if (widget.onboardingRequired) ...[
                     const SizedBox(height: 14),
                     Center(
@@ -1038,12 +1056,12 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         const _SectionTitle(
           icon: Icons.location_on_outlined,
           title: 'Endereço',
-          subtitle: 'Endereço principal da organização.',
+          subtitle: 'Opcional. Preencha somente os dados que desejar.',
         ),
         const SizedBox(height: 20),
         _field(
           controller: _postalCodeController,
-          label: 'CEP *',
+          label: 'CEP (opcional)',
           hint: '00000-000',
           icon: Icons.pin_drop_outlined,
           validator: CompanyValidation.postalCode,
@@ -1057,7 +1075,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         _fieldRow(
           _field(
             controller: _streetController,
-            label: 'Logradouro *',
+            label: 'Logradouro (opcional)',
             hint: 'Rua, avenida ou rodovia',
             icon: Icons.signpost_outlined,
             validator: CompanyValidation.street,
@@ -1066,7 +1084,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           ),
           _field(
             controller: _numberController,
-            label: 'Número *',
+            label: 'Número (opcional)',
             hint: 'Ex.: 120 ou S/N',
             icon: Icons.numbers_rounded,
             validator: CompanyValidation.addressNumber,
@@ -1091,7 +1109,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         const SizedBox(height: 14),
         _field(
           controller: _districtController,
-          label: 'Bairro *',
+          label: 'Bairro (opcional)',
           icon: Icons.holiday_village_outlined,
           validator: CompanyValidation.district,
           capitalization: TextCapitalization.words,
@@ -1101,7 +1119,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
         _fieldRow(
           _field(
             controller: _cityController,
-            label: 'Cidade *',
+            label: 'Cidade (opcional)',
             icon: Icons.location_city_outlined,
             validator: CompanyValidation.city,
             capitalization: TextCapitalization.words,
@@ -1109,7 +1127,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           ),
           _field(
             controller: _stateController,
-            label: 'UF *',
+            label: 'UF (opcional)',
             hint: 'SP',
             icon: Icons.map_outlined,
             validator: CompanyValidation.state,

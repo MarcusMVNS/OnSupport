@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../backend/onsupport_repository.dart';
+import '../constants/support_areas.dart';
 import '../theme/app_theme_controller.dart';
 
 enum AppSessionPhase {
@@ -95,8 +96,13 @@ class AppSessionController extends ChangeNotifier {
     // Login accepts the loaded profile explicitly. Ignoring this intermediate
     // event keeps company registration on its confirmation screen when
     // Supabase creates a session before the app signs the new account out.
+    // The password reset flow also creates a temporary session (recovery code
+    // and password update). It must never open the app: the user signs in
+    // afterwards with the company code like any other login.
     if (_phase == AppSessionPhase.signedOut &&
-        state.event == AuthChangeEvent.signedIn) {
+        (state.event == AuthChangeEvent.signedIn ||
+            state.event == AuthChangeEvent.passwordRecovery ||
+            state.event == AuthChangeEvent.userUpdated)) {
       return;
     }
 
@@ -180,6 +186,7 @@ class AppSessionController extends ChangeNotifier {
     _errorMessage = null;
     themeController.setFromDatabase(value['tema_preferido'] as String?);
     _refreshCompanyLogo(value);
+    if (value['estado'] == 'ativo') unawaited(_loadCompanyAreaLabels());
 
     final status = value['estado'] as String?;
     if (status == 'pendente') {
@@ -277,7 +284,21 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
+  /// Carrega os nomes das áreas próprias da empresa para exibição.
+  Future<void> _loadCompanyAreaLabels() async {
+    try {
+      final rows = await _client
+          .from('areas_suporte')
+          .select('codigo, nome')
+          .not('empresa_id', 'is', null);
+      SupportAreas.registerAll(rows);
+    } catch (_) {
+      // Sem os nomes, a interface mostra "Área não definida" até a próxima carga.
+    }
+  }
+
   void _setSignedOut() {
+    SupportAreas.clearCompanyAreas();
     _requestGeneration++;
     _logoRequestGeneration++;
     _companyLogoRefreshTimer?.cancel();
@@ -322,8 +343,7 @@ class AppSessionScope extends InheritedNotifier<AppSessionController> {
   }) : super(notifier: controller);
 
   static AppSessionController of(BuildContext context) {
-    final scope = context
-        .dependOnInheritedWidgetOfExactType<AppSessionScope>();
+    final scope = context.dependOnInheritedWidgetOfExactType<AppSessionScope>();
     assert(scope != null, 'AppSessionScope não encontrado no contexto.');
     return scope!.notifier!;
   }

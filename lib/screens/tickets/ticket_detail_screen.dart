@@ -9,6 +9,7 @@ import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/constants/support_areas.dart';
+import '../../core/models/remote_access.dart';
 import '../../core/models/ticket_report.dart';
 import '../../core/models/ticket_status.dart';
 import '../../core/theme/app_palette.dart';
@@ -17,6 +18,7 @@ import '../../widgets/app_notification.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
 import '../projects/projects_screen.dart';
+import 'ticket_ai_assistant.dart';
 import 'ticket_report_preview_screen.dart';
 import 'tickets_screen.dart';
 
@@ -50,7 +52,6 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
   List<Map<String, dynamic>> _similarTickets = [];
   bool _loading = BackendConfig.isConfigured;
   bool _loadingSimilar = false;
-  bool _loadingAiSuggestions = false;
   bool _hasMoreSimilar = false;
   String? _loadError;
   String? _similarLoadError;
@@ -71,8 +72,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
   List<Map<String, dynamic>> get _solutions => _mapList('solucoes');
   List<Map<String, dynamic>> get _complements => _mapList('complementos');
   List<Map<String, dynamic>> get _internalNotes => _mapList('notas_internas');
-  List<Map<String, dynamic>> get _additionalAiSuggestions =>
-      _mapList('sugestoes_ia_adicionais');
+  List<Map<String, dynamic>> get _assistantEntries => _mapList('assistente_ia');
+  Map<String, dynamic>? get _requesterRemoteAccess {
+    final value = _details?['acesso_remoto_requerente'];
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  }
+
   List<Map<String, dynamic>> get _forecastHistory =>
       _mapList('historico_previsoes');
   List<String> get _aiSolutions =>
@@ -410,32 +415,97 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     });
   }
 
-  Future<void> _requestMoreAiSuggestions() async {
-    if (_loadingAiSuggestions) return;
-    setState(() => _loadingAiSuggestions = true);
+  Future<bool> _askAssistant(String question) async {
     try {
-      await _repository.requestMoreAiSuggestions(widget.ticketId);
+      await _repository.askTicketAssistant(
+        ticketId: widget.ticketId,
+        question: question,
+      );
       final refreshed = await _loadTicket(showLoader: false);
-      if (mounted) {
+      if (!refreshed && mounted) {
         AppNotification.success(
           context,
-          refreshed
-              ? 'Duas novas sugestões foram adicionadas ao chamado.'
-              : 'Sugestões geradas. Atualize a tela para consultá-las.',
+          'Resposta registrada. Atualize a tela para consultá-la.',
         );
       }
+      return true;
     } on TriageException catch (error) {
       if (mounted) AppNotification.error(context, error.message);
     } catch (_) {
       if (mounted) {
         AppNotification.error(
           context,
-          'Não foi possível gerar novas sugestões agora.',
+          'O assistente não conseguiu responder agora.',
         );
       }
-    } finally {
-      if (mounted) setState(() => _loadingAiSuggestions = false);
     }
+    return false;
+  }
+
+  Widget _buildAssistantCard() {
+    return _sectionCard(
+      icon: Icons.auto_awesome_rounded,
+      title: 'Assistente IA do analista',
+      trailing: _smallBadge('Uso interno', context.appPalette.link),
+      child: TicketAiAssistant(
+        entries: _assistantEntries,
+        enabled: !_isClosed,
+        onAsk: _askAssistant,
+      ),
+    );
+  }
+
+  Widget _buildRemoteAccessCard() {
+    final access = _requesterRemoteAccess;
+    final platform = access?['plataforma'] as String?;
+    final rawCode = access?['codigo'] as String?;
+    return _sectionCard(
+      icon: Icons.screen_share_outlined,
+      title: 'Acesso remoto do requerente',
+      child: rawCode == null
+          ? Text(
+              'O requerente não informou um código de acesso remoto no perfil.',
+              style: context.appTextStyles.screenSubtitle,
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        RemoteAccess.label(platform),
+                        style: context.appTextStyles.fieldLabel,
+                      ),
+                      const SizedBox(height: 2),
+                      SelectableText(
+                        RemoteAccess.format(platform, rawCode),
+                        style: TextStyle(
+                          color: context.appPalette.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copiar código',
+                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: rawCode));
+                    if (mounted) {
+                      AppNotification.success(
+                        context,
+                        'Código de acesso remoto copiado.',
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+    );
   }
 
   Future<void> _copyAttachmentLink(String url) async {
@@ -803,9 +873,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                       final main = Column(
                         children: [
                           _buildDescriptionCard(),
-                          if (_aiSolutions.isNotEmpty || _canTreat) ...[
+                          if (!_canTreat && _aiSolutions.isNotEmpty) ...[
                             const SizedBox(height: 18),
                             _buildAiGuidanceCard(),
+                          ],
+                          if (_canTreat) ...[
+                            const SizedBox(height: 18),
+                            _buildAssistantCard(),
                           ],
                           if (_complements.isNotEmpty) ...[
                             const SizedBox(height: 18),
@@ -821,6 +895,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                       );
                       final side = Column(
                         children: [
+                          if (_canTreat) ...[
+                            _buildRemoteAccessCard(),
+                            const SizedBox(height: 18),
+                          ],
                           _buildAssignmentCard(),
                           const SizedBox(height: 18),
                           _buildForecastCard(),
@@ -991,113 +1069,23 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
   }
 
   Widget _buildAiGuidanceCard() {
-    final canRequest = _canTreat && !_isClosed;
     return _sectionCard(
       icon: Icons.auto_awesome_outlined,
       title: 'Orientações da IA',
-      trailing: _aiSolutions.isEmpty
-          ? null
-          : _smallBadge('Triagem inicial', context.appPalette.brandTitle),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_aiSolutions.isEmpty)
-            Text(
-              'Este chamado não possui orientações registradas na triagem inicial.',
-              style: context.appTextStyles.screenSubtitle,
-            )
-          else ...[
-            Text(
-              _isRequester
-                  ? 'Estas foram as orientações apresentadas antes da criação do chamado.'
-                  : 'Orientações que o requerente tentou durante a triagem inicial:',
-              style: context.appTextStyles.screenSubtitle,
-            ),
-            const SizedBox(height: 10),
-            ..._aiSolutions.asMap().entries.map(
-              (entry) => _buildAiSuggestionItem(
-                entry.value,
-                entry.key + 1,
-                context.appPalette.brandTitle,
-              ),
-            ),
-          ],
-          if (_canTreat && _additionalAiSuggestions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Divider(color: context.appPalette.cardBorder),
-            const SizedBox(height: 8),
-            ..._additionalAiSuggestions.map(_buildAiSuggestionBatch),
-          ],
-          if (canRequest) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: context.appPalette.link.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                'As sugestões adicionais usam o relato, conversa, complementos e notas internas. Valide cada orientação antes de aplicá-la.',
-                style: context.appTextStyles.screenSubtitle.copyWith(
-                  fontSize: 11,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _loadingAiSuggestions
-                  ? null
-                  : _requestMoreAiSuggestions,
-              icon: _loadingAiSuggestions
-                  ? const SizedBox(
-                      width: 17,
-                      height: 17,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: Text(
-                _loadingAiSuggestions
-                    ? 'GERANDO SUGESTÕES...'
-                    : 'SOLICITAR MAIS DUAS SUGESTÕES',
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAiSuggestionBatch(Map<String, dynamic> batch) {
-    final suggestions = (batch['sugestoes'] as List<dynamic>? ?? const [])
-        .whereType<String>()
-        .toList(growable: false);
-    final author = batch['solicitado_por_nome'] as String? ?? 'Equipe técnica';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
+      trailing: _smallBadge('Triagem inicial', context.appPalette.brandTitle),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Sugestões adicionais · $author',
-            style: context.appTextStyles.fieldLabel,
+            'Estas foram as orientações apresentadas antes da criação do chamado.',
+            style: context.appTextStyles.screenSubtitle,
           ),
-          const SizedBox(height: 3),
-          Text(
-            _formatDate(batch['criado_em']),
-            style: context.appTextStyles.screenSubtitle.copyWith(fontSize: 10),
-          ),
-          const SizedBox(height: 9),
-          ...suggestions.asMap().entries.map(
+          const SizedBox(height: 10),
+          ..._aiSolutions.asMap().entries.map(
             (entry) => _buildAiSuggestionItem(
               entry.value,
               entry.key + 1,
-              context.appPalette.link,
+              context.appPalette.brandTitle,
             ),
           ),
         ],

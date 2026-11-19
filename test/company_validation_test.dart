@@ -13,20 +13,28 @@ void main() {
       expect(CompanyValidation.taxId(''), isNotNull);
       expect(CompanyValidation.corporateEmail(''), isNotNull);
       expect(CompanyValidation.phone(''), isNotNull);
-      expect(CompanyValidation.postalCode(''), isNotNull);
-      expect(CompanyValidation.street(''), isNotNull);
-      expect(CompanyValidation.addressNumber(''), isNotNull);
-      expect(CompanyValidation.district(''), isNotNull);
-      expect(CompanyValidation.city(''), isNotNull);
-      expect(CompanyValidation.state(''), isNotNull);
+    });
+
+    test('aceita endereço em branco, pois ele é opcional', () {
+      expect(CompanyValidation.postalCode(''), isNull);
+      expect(CompanyValidation.street(null), isNull);
+      expect(CompanyValidation.addressNumber(' '), isNull);
+      expect(CompanyValidation.addressComplement(''), isNull);
+      expect(CompanyValidation.district(''), isNull);
+      expect(CompanyValidation.city(''), isNull);
+      expect(CompanyValidation.state(''), isNull);
+    });
+
+    test('continua validando o formato do endereço informado', () {
+      expect(CompanyValidation.street('A'), isNotNull);
+      expect(CompanyValidation.district('B'), isNotNull);
+      expect(CompanyValidation.city('C'), isNotNull);
+      expect(CompanyValidation.addressNumber('12#'), isNotNull);
     });
 
     test('aceita cadastro institucional brasileiro válido', () {
       expect(CompanyValidation.tradeName('OnSupport Brasil'), isNull);
-      expect(
-        CompanyValidation.legalName('OnSupport Tecnologia Ltda.'),
-        isNull,
-      );
+      expect(CompanyValidation.legalName('OnSupport Tecnologia Ltda.'), isNull);
       expect(CompanyValidation.taxId('04.252.011/0001-10'), isNull);
       expect(CompanyValidation.stateRegistration('110.042.490.114'), isNull);
       expect(
@@ -56,10 +64,16 @@ void main() {
       );
       expect(CompanyValidation.corporateEmail('empresa@'), contains('válido'));
       expect(CompanyValidation.phone('123'), contains('10 a 15'));
-      expect(CompanyValidation.website('endereço inválido'), contains('válido'));
+      expect(
+        CompanyValidation.website('endereço inválido'),
+        contains('válido'),
+      );
       expect(CompanyValidation.postalCode('123'), contains('8 números'));
       expect(CompanyValidation.postalCode('abc01310-100'), contains('máscara'));
-      expect(CompanyValidation.postalCode('0-1-3-1-0-1-0-0'), contains('máscara'));
+      expect(
+        CompanyValidation.postalCode('0-1-3-1-0-1-0-0'),
+        contains('máscara'),
+      );
       expect(CompanyValidation.state('ZZ'), contains('UF brasileira'));
       expect(
         CompanyValidation.tradeName('Empresa\nem outra linha'),
@@ -120,7 +134,10 @@ void main() {
       ]);
 
       expect(await ImageFileValidation.canDecode(png), isTrue);
-      expect(ImageFileValidation.detectContentType(jpegSintetico), 'image/jpeg');
+      expect(
+        ImageFileValidation.detectContentType(jpegSintetico),
+        'image/jpeg',
+      );
       expect(await ImageFileValidation.canDecode(jpegSintetico), isFalse);
     });
   });

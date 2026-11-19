@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../constants/support_areas.dart';
 import '../models/project.dart';
 import '../models/queue_filter.dart';
 import '../models/ticket_attachment.dart';
@@ -30,6 +31,10 @@ class AiTriageResult {
     this.summary,
     this.keywords = const [],
     this.solutions = const [],
+    this.technicalArea,
+    this.complexity,
+    this.suggestedPriority,
+    this.confidence,
   });
 
   final String triageId;
@@ -40,6 +45,10 @@ class AiTriageResult {
   final String? summary;
   final List<String> keywords;
   final List<String> solutions;
+  final String? technicalArea;
+  final String? complexity;
+  final String? suggestedPriority;
+  final double? confidence;
 
   factory AiTriageResult.fromJson(Map<String, dynamic> json) {
     final inScope = json['dentro_escopo'] == true;
@@ -66,6 +75,10 @@ class AiTriageResult {
       summary: json['resumo'] as String?,
       keywords: keywords,
       solutions: solutions,
+      technicalArea: json['area_tecnica'] as String?,
+      complexity: json['complexidade'] as String?,
+      suggestedPriority: json['prioridade_sugerida'] as String?,
+      confidence: (json['confianca'] as num?)?.toDouble(),
     );
   }
 }
@@ -82,6 +95,7 @@ class OnSupportRepository {
     required String fullName,
     required String email,
     required String password,
+    required String acceptedTermsVersion,
   }) async {
     final companyCode = generateCompanyCode();
     final response = await client.auth.signUp(
@@ -93,6 +107,7 @@ class OnSupportRepository {
         'email_corporativo': corporateEmail.trim(),
         'nome_completo': fullName.trim(),
         'codigo_empresa': companyCode,
+        ..._termsMetadata(acceptedTermsVersion),
       },
     );
     if (response.user == null || response.user!.identities?.isEmpty == true) {
@@ -109,6 +124,9 @@ class OnSupportRepository {
     required String email,
     required String password,
     required String requestedRole,
+    required String acceptedTermsVersion,
+    String? remoteAccessPlatform,
+    String? remoteAccessCode,
   }) => client.auth.signUp(
     email: email.trim(),
     password: password,
@@ -117,8 +135,40 @@ class OnSupportRepository {
       'codigo_empresa': companyCode.trim().toUpperCase(),
       'nome_completo': fullName.trim(),
       'papel_solicitado': requestedRole,
+      ..._termsMetadata(acceptedTermsVersion),
+      if (remoteAccessPlatform != null &&
+          (remoteAccessCode?.trim().isNotEmpty ?? false)) ...{
+        'acesso_remoto_plataforma': remoteAccessPlatform,
+        'acesso_remoto_codigo': remoteAccessCode!.trim(),
+      },
     },
   );
+
+  /// Acesso remoto do próprio usuário (`null` quando não informado).
+  Future<Map<String, dynamic>?> myRemoteAccess() async {
+    final id = client.auth.currentUser?.id;
+    if (id == null) return null;
+    return client
+        .from('perfis_acesso_remoto')
+        .select('plataforma, codigo')
+        .eq('perfil_id', id)
+        .maybeSingle();
+  }
+
+  /// Salva o acesso remoto do próprio usuário. Plataforma e código vazios
+  /// removem o registro.
+  Future<void> saveRemoteAccess({String? platform, String? code}) async {
+    await client.rpc(
+      'salvar_acesso_remoto',
+      params: {'nova_plataforma': platform, 'novo_codigo': code?.trim()},
+    );
+  }
+
+  /// Evidência do aceite gravada nos metadados da conta (auth.users).
+  Map<String, String> _termsMetadata(String version) => {
+    'termos_uso_versao': version,
+    'termos_uso_aceitos_em': DateTime.now().toUtc().toIso8601String(),
+  };
 
   Future<Map<String, dynamic>> currentProfile() async {
     final id = client.auth.currentUser?.id;
@@ -164,6 +214,71 @@ class OnSupportRepository {
   }
 
   Future<void> signOut() => client.auth.signOut();
+
+  /// Envia o código de recuperação por e-mail. Por segurança, o Supabase
+  /// responde da mesma forma quando o e-mail não está cadastrado.
+  Future<void> requestPasswordReset(String email) async {
+    try {
+      await client.auth.resetPasswordForEmail(email.trim());
+    } on AuthException catch (error) {
+      throw _passwordResetError(error);
+    }
+  }
+
+  /// Valida o código recebido por e-mail, define a nova senha e encerra a
+  /// sessão temporária: o acesso continua exigindo o login com o código da
+  /// empresa.
+  Future<void> completePasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      await client.auth.verifyOTP(
+        type: OtpType.recovery,
+        email: email.trim(),
+        token: code.replaceAll(RegExp(r'\s'), ''),
+      );
+    } on AuthException catch (error) {
+      if (_isRateLimit(error)) throw _passwordResetError(error);
+      throw const AuthException(
+        'Código inválido ou expirado. Confira o e-mail ou solicite um novo código.',
+      );
+    }
+    try {
+      await client.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (error) {
+      throw _passwordResetError(error);
+    } finally {
+      await client.auth.signOut(scope: SignOutScope.local);
+    }
+  }
+
+  bool _isRateLimit(AuthException error) =>
+      error.statusCode == '429' ||
+      (error.code?.contains('rate_limit') ?? false);
+
+  AuthException _passwordResetError(AuthException error) {
+    if (_isRateLimit(error)) {
+      return const AuthException(
+        'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.',
+      );
+    }
+    return switch (error.code) {
+      'same_password' => const AuthException(
+        'A nova senha precisa ser diferente da senha atual.',
+      ),
+      'weak_password' => const AuthException(
+        'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.',
+      ),
+      'email_address_invalid' => const AuthException(
+        'Informe um e-mail válido.',
+      ),
+      _ => const AuthException(
+        'Não foi possível concluir a recuperação de senha agora. Tente novamente.',
+      ),
+    };
+  }
 
   Future<Map<String, dynamic>> updateProfile({
     required String fullName,
@@ -481,11 +596,90 @@ class OnSupportRepository {
       )
       .order('criado_em');
 
-  Future<List<Map<String, dynamic>>> listSupportAreas() => client
-      .from('areas_suporte')
-      .select('codigo, nome, dominio_codigo, ordem')
+  /// Áreas ativas visíveis ao usuário: as 9 padrão e as criadas pela
+  /// própria empresa (a RLS impede ver áreas de outras empresas).
+  Future<List<Map<String, dynamic>>> listSupportAreas() async {
+    final rows = await client
+        .from('areas_suporte')
+        .select('codigo, nome, descricao, dominio_codigo, ordem, empresa_id')
+        .eq('ativo', true)
+        .order('ordem');
+    SupportAreas.registerAll(rows);
+    return rows;
+  }
+
+  /// Todas as áreas, inclusive inativas, para a gestão na tela de empresa.
+  Future<List<Map<String, dynamic>>> listCompanyAreas() async {
+    final rows = await client
+        .from('areas_suporte')
+        .select(
+          'codigo, nome, descricao, dominio_codigo, ordem, ativo, empresa_id',
+        )
+        .order('ordem');
+    SupportAreas.registerAll(rows);
+    return rows;
+  }
+
+  Future<List<Map<String, dynamic>>> listSupportDomains() => client
+      .from('dominios_suporte')
+      .select('codigo, nome')
       .eq('ativo', true)
       .order('ordem');
+
+  /// Cria (sem [code]) ou edita uma área própria da empresa.
+  Future<Map<String, dynamic>> saveSupportArea({
+    String? code,
+    required String name,
+    String? description,
+    required String domain,
+    required bool active,
+  }) async {
+    final result = await client.rpc(
+      'salvar_area_atuacao',
+      params: {
+        'area_alvo': code,
+        'novo_nome': name.trim(),
+        'nova_descricao': description?.trim(),
+        'novo_dominio': domain,
+        'area_ativa': active,
+      },
+    );
+    if (result is! Map) {
+      throw const FormatException('Resposta de área inválida.');
+    }
+    final area = Map<String, dynamic>.from(result);
+    SupportAreas.registerAll([area]);
+    return area;
+  }
+
+  Future<List<Map<String, dynamic>>> listDepartments({
+    bool activeOnly = false,
+  }) {
+    var query = client.from('departamentos').select('id, nome, ativo');
+    if (activeOnly) query = query.eq('ativo', true);
+    return query.order('nome');
+  }
+
+  /// Cria (sem [id]) ou edita um departamento. Renomear atualiza os perfis
+  /// que usavam o nome anterior.
+  Future<Map<String, dynamic>> saveDepartment({
+    String? id,
+    required String name,
+    required bool active,
+  }) async {
+    final result = await client.rpc(
+      'salvar_departamento',
+      params: {
+        'departamento_alvo': id,
+        'novo_nome': name.trim(),
+        'departamento_ativo': active,
+      },
+    );
+    if (result is! Map) {
+      throw const FormatException('Resposta de departamento inválida.');
+    }
+    return Map<String, dynamic>.from(result);
+  }
 
   Future<List<ProjectItem>> listProjects() async {
     final result = await client.rpc('listar_projetos');
@@ -948,6 +1142,85 @@ class OnSupportRepository {
       throw const TriageException('A IA devolveu sugestões incompletas.');
     }
     return suggestions;
+  }
+
+  Future<Map<String, dynamic>> requestAiTechnicalAnalysis(
+    String ticketId,
+  ) async {
+    late final FunctionResponse response;
+    try {
+      response = await client.functions.invoke(
+        'triagem-ti',
+        body: {'acao': 'analisar_chamado', 'chamado_id': ticketId},
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map) {
+        final data = Map<String, dynamic>.from(details);
+        throw TriageException(
+          data['erro'] as String? ?? _functionErrorMessage(error.status),
+          code: data['codigo'] as String?,
+        );
+      }
+      throw TriageException(_functionErrorMessage(error.status));
+    }
+    if (response.data is! Map) {
+      throw const TriageException('A IA devolveu uma análise inválida.');
+    }
+    final data = Map<String, dynamic>.from(response.data as Map);
+    if (response.status < 200 || response.status >= 300) {
+      throw TriageException(
+        data['erro'] as String? ?? 'Não foi possível gerar a análise técnica.',
+        code: data['codigo'] as String?,
+      );
+    }
+    final analysis = data['analise'];
+    if (analysis is! Map) {
+      throw const TriageException('A IA devolveu uma análise incompleta.');
+    }
+    return Map<String, dynamic>.from(analysis);
+  }
+
+  /// Conversa do analista com a IA dentro do chamado. A resposta propõe uma
+  /// solução diferente das orientações já registradas e fica no histórico.
+  Future<Map<String, dynamic>> askTicketAssistant({
+    required String ticketId,
+    required String question,
+  }) async {
+    late final FunctionResponse response;
+    try {
+      response = await client.functions.invoke(
+        'triagem-ti',
+        body: {
+          'acao': 'assistente_chamado',
+          'chamado_id': ticketId,
+          'pergunta': question.trim(),
+        },
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map) {
+        final data = Map<String, dynamic>.from(details);
+        throw TriageException(
+          data['erro'] as String? ?? _functionErrorMessage(error.status),
+          code: data['codigo'] as String?,
+        );
+      }
+      throw TriageException(_functionErrorMessage(error.status));
+    }
+    if (response.data is! Map) {
+      throw const TriageException(
+        'O assistente devolveu uma resposta inválida.',
+      );
+    }
+    final data = Map<String, dynamic>.from(response.data as Map);
+    if (response.status < 200 || response.status >= 300) {
+      throw TriageException(
+        data['erro'] as String? ?? 'O assistente não respondeu agora.',
+        code: data['codigo'] as String?,
+      );
+    }
+    return data;
   }
 
   Future<void> reviewTicketSolution({

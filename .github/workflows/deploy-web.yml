@@ -1,0 +1,48 @@
+# Publica a versão web na Vercel a cada push na main (ou manualmente).
+#
+# Secrets do repositório (Settings → Secrets and variables → Actions):
+#   VERCEL_TOKEN              token de https://vercel.com/account/tokens
+#   SUPABASE_URL              URL do projeto Supabase
+#   SUPABASE_PUBLISHABLE_KEY  chave publishable (pública; nunca a service_role)
+# Opcional: VERCEL_TEAM_ID, se o projeto estiver em uma conta de time.
+name: Deploy web (Vercel)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configuração do Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          mkdir -p config
+          printf '{"SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s"}\n' \
+            "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" > config/supabase.json
+
+      - run: flutter pub get
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build web --release --dart-define-from-file=config/supabase.json --no-pub
+
+      - name: Publicar na Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+        run: python3 scripts/deploy_vercel.py

@@ -20,9 +20,9 @@ const _avatarTypes = XTypeGroup(
 /// binary signature. Extensions and browser supplied MIME types are only hints
 /// and are deliberately not trusted.
 Future<AvatarSelection?> pickAvatarImage() async {
-  final file = await openFile(acceptedTypeGroups: const <XTypeGroup>[
-    _avatarTypes,
-  ]);
+  final file = await openFile(
+    acceptedTypeGroups: const <XTypeGroup>[_avatarTypes],
+  );
   if (file == null) return null;
 
   final fileLength = await file.length();
@@ -30,9 +30,7 @@ Future<AvatarSelection?> pickAvatarImage() async {
     throw const AvatarValidationException('A imagem selecionada está vazia.');
   }
   if (fileLength > ProfileValidation.maxAvatarBytes) {
-    throw const AvatarValidationException(
-      'A imagem deve ter no máximo 2 MB.',
-    );
+    throw const AvatarValidationException('A imagem deve ter no máximo 2 MB.');
   }
 
   final bytes = await file.readAsBytes();

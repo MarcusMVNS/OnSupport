@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../core/backend/backend_action.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/legal/terms_of_use.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/terms_acceptance_field.dart';
 import '../login/login_screen.dart';
 
 /// Tela de Cadastro de Empresa (Registrar Empresa e Super-Admin) do OnSupport.
@@ -31,14 +33,17 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
   String? _createdCompanyCode;
 
   Future<void> _register() async {
-    if (!_agreeToTerms ||
-        _companyNameController.text.trim().length < 2 ||
+    if (!_agreeToTerms) {
+      showBackendMessage('Leia e aceite os Termos de Uso para continuar.');
+      return;
+    }
+    if (_companyNameController.text.trim().length < 2 ||
         _adminNameController.text.trim().length < 2 ||
         !_corporateEmailController.text.contains('@') ||
         !_adminEmailController.text.contains('@') ||
         _adminPasswordController.text.length < 8) {
       showBackendMessage(
-        'Preencha os dados, use senha com pelo menos 8 caracteres e aceite os termos.',
+        'Preencha os dados e use senha com pelo menos 8 caracteres.',
       );
       return;
     }
@@ -49,6 +54,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
         fullName: _adminNameController.text,
         email: _adminEmailController.text,
         password: _adminPasswordController.text,
+        acceptedTermsVersion: TermsOfUse.version,
       );
       await repository.signOut();
       if (!mounted) return;
@@ -105,7 +111,10 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
               decoration: BoxDecoration(
                 color: context.appPalette.cardBackground,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
+                border: Border.all(
+                  color: context.appPalette.cardBorder,
+                  width: 1.0,
+                ),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x80000000),
@@ -216,64 +225,12 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   ),
                   const SizedBox(height: 16),
 
-                  // Checkbox: Termos de Uso
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Checkbox(
-                          value: _agreeToTerms,
-                          activeColor: context.appPalette.primary,
-                          checkColor: Colors.white,
-                          side: BorderSide(
-                            color: context.appPalette.inputBorder,
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4.0),
-                          ),
-                          onChanged: (value) {
-                            setState(() {
-                              _agreeToTerms = value ?? false;
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _agreeToTerms = !_agreeToTerms;
-                            });
-                          },
-                          child: Text.rich(
-                            TextSpan(
-                              text: 'Eu concordo com os ',
-                              style: context.appTextStyles.footerLabel.copyWith(
-                                fontSize: 12.0,
-                                height: 1.3,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: 'Termos de Uso',
-                                  style: TextStyle(
-                                    color: context.appPalette.brandTitle,
-                                    decoration: TextDecoration.underline,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const TextSpan(
-                                  text: ' e reconheço que esta conta será o Super-Admin organizacional.',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  // Aceite dos Termos de Uso
+                  TermsAcceptanceField(
+                    value: _agreeToTerms,
+                    enabled: !isSubmitting,
+                    trailingText: ' e reconheço que esta conta será o Super-Admin organizacional.',
+                    onChanged: (value) => setState(() => _agreeToTerms = value),
                   ),
                   const SizedBox(height: 20),
 
