@@ -14,6 +14,7 @@ import '../../core/models/ticket_report.dart';
 import '../../core/models/ticket_status.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_brand.dart';
 import '../../widgets/app_notification.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
@@ -940,34 +941,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
   }
 
   PreferredSizeWidget _buildTopAppBar() {
-    return AppBar(
-      backgroundColor: context.appPalette.surface.withValues(alpha: 0.9),
-      elevation: 0,
-      title: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [Color(0xFF0066FF), Color(0xFF001849)],
-              ),
-            ),
-            child: Icon(
-              Icons.terminal_rounded,
-              size: 18,
-              color: context.appPalette.brandTitle,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
-          ),
-        ],
-      ),
-    );
+    return AppBar(title: const AppBrandTitle());
   }
 
   Widget _buildBackButton() {
@@ -1004,7 +978,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             children: [
               Text(
                 '#${id.substring(0, 8).toUpperCase()}',
-                style: context.appTextStyles.sectionHeader,
+                style: context.appTextStyles.code,
               ),
               _statusBadge(_ticket['estado'] as String? ?? 'novo'),
               _smallBadge(
@@ -1024,9 +998,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            _ticket['titulo'] as String? ?? 'Chamado',
-            style: context.appTextStyles.screenTitle.copyWith(fontSize: 24),
+          Semantics(
+            header: true,
+            child: Text(
+              _ticket['titulo'] as String? ?? 'Chamado',
+              style: context.appTextStyles.screenTitle,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -1045,8 +1022,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                     (keyword) => Chip(
                       visualDensity: VisualDensity.compact,
                       label: Text(keyword),
-                      backgroundColor: context.appPalette.surfaceContainer,
-                      side: BorderSide(color: context.appPalette.cardBorder),
+                      backgroundColor: context.appPalette.surfaceContainerLow,
                     ),
                   )
                   .toList(growable: false),
@@ -1510,15 +1486,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         ? (_isRequester ? 'Atendimento' : _roleLabel(authorRole))
         : 'Requerente';
     final bubbleColor = own
-        ? context.appPalette.primary.withValues(alpha: 0.2)
+        ? context.appPalette.primarySoft
         : technicalAuthor
-        ? context.appPalette.link.withValues(alpha: 0.12)
-        : context.appPalette.surfaceContainer;
+        ? context.appPalette.surfaceContainer
+        : context.appPalette.surfaceContainerLow;
     final accentColor = own
         ? context.appPalette.brandTitle
         : technicalAuthor
         ? context.appPalette.link
-        : context.appPalette.success;
+        : context.appPalette.textLabel;
 
     return LayoutBuilder(
       builder: (context, constraints) => Align(
@@ -1540,12 +1516,18 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 decoration: BoxDecoration(
                   color: bubbleColor,
                   borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(15),
-                    topRight: const Radius.circular(15),
-                    bottomLeft: Radius.circular(own ? 15 : 4),
-                    bottomRight: Radius.circular(own ? 4 : 15),
+                    topLeft: const Radius.circular(AppSpacing.radiusCard),
+                    topRight: const Radius.circular(AppSpacing.radiusCard),
+                    bottomLeft: Radius.circular(
+                      own ? AppSpacing.radiusCard : 4,
+                    ),
+                    bottomRight: Radius.circular(
+                      own ? 4 : AppSpacing.radiusCard,
+                    ),
                   ),
-                  border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.22),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1569,9 +1551,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                     Text(
                       message['conteudo'] as String? ?? '',
                       style: AppFonts.sans(
-                        color: context.appPalette.textLabel,
-                        fontSize: 13,
-                        height: 1.45,
+                        color: context.appPalette.textPrimary,
+                        fontSize: AppTypeScale.bodySmall,
+                        height: 1.5,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -2227,19 +2209,25 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     required Widget child,
     Widget? trailing,
   }) {
+    final palette = context.appPalette;
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(icon, color: context.appPalette.brandTitle, size: 20),
+              Icon(icon, color: palette.textSecondary, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  title,
-                  style: context.appTextStyles.screenTitle.copyWith(
-                    fontSize: 16,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: AppFonts.sans(
+                      fontSize: AppTypeScale.body,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -2257,47 +2245,21 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
+        color: context.appPalette.cardBackground,
+        borderRadius: AppSpacing.borderRadiusCard,
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: child,
     );
   }
 
-  Widget _smallBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: AppFonts.sans(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
+  Widget _smallBadge(String label, Color color) =>
+      AppToneBadge(label: label, color: color);
 
-  Color get _warningColor => Theme.of(context).brightness == Brightness.light
-      ? const Color(0xFF7A5700)
-      : const Color(0xFFFFD166);
+  Color get _warningColor => context.appPalette.warning;
 
-  Widget _statusBadge(String status) {
-    final ticketStatus = TicketStatus.fromDatabase(status);
-    final color = switch (ticketStatus) {
-      TicketStatus.closed => context.appPalette.success,
-      TicketStatus.solved => _warningColor,
-      TicketStatus.inProgress => context.appPalette.link,
-      TicketStatus.newTicket => context.appPalette.error,
-    };
-    return _smallBadge(ticketStatus.label, color);
-  }
+  Widget _statusBadge(String status) =>
+      AppStatusBadge(status: TicketStatus.fromDatabase(status));
 
   String _formatDate(dynamic value) {
     final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
