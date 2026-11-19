@@ -7,6 +7,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../core/models/ticket_attachment.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_brand.dart';
 import '../../widgets/app_notification.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
@@ -504,22 +505,12 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 constraints: const BoxConstraints(maxWidth: 780),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: context.appPalette.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: context.appPalette.cardBorder,
-                      width: 1.0,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x66000000),
-                        blurRadius: 24,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
+                    color: context.appPalette.cardBackground,
+                    borderRadius: AppSpacing.borderRadiusLayer,
+                    border: Border.all(color: context.appPalette.cardBorder),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: AppSpacing.borderRadiusLayer,
                     child: Column(
                       children: [
                         // 1. Header do Chatbot
@@ -592,45 +583,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
 
   /// TopAppBar com logotipo e avatar
   PreferredSizeWidget _buildTopAppBar() {
-    return AppBar(
-      backgroundColor: context.appPalette.surface.withValues(alpha: 0.85),
-      elevation: 0,
-      centerTitle: false,
-      title: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: context.appPalette.brandTitle.withValues(alpha: 0.35),
-                width: 1.0,
-              ),
-              gradient: const RadialGradient(
-                colors: [Color(0xFF0066FF), Color(0xFF001849)],
-              ),
-            ),
-            child: Center(
-              child: Icon(
-                Icons.terminal_rounded,
-                size: 18,
-                color: context.appPalette.brandTitle,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
-          ),
-        ],
-      ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1.0),
-        child: Container(color: context.appPalette.cardBorder, height: 1.0),
-      ),
-    );
+    return AppBar(title: const AppBrandTitle());
   }
 
   /// 1. Cabeçalho Interno do Chat
@@ -638,9 +591,9 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
       decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainer,
+        color: context.appPalette.surfaceContainerLow,
         border: Border(
-          bottom: BorderSide(color: context.appPalette.cardBorder, width: 1.0),
+          bottom: BorderSide(color: context.appPalette.cardBorder),
         ),
       ),
       child: Row(
@@ -653,12 +606,8 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: context.appPalette.primary.withValues(alpha: 0.2),
-                  border: Border.all(
-                    color: context.appPalette.primary.withValues(alpha: 0.4),
-                    width: 1.0,
-                  ),
+                  color: context.appPalette.primarySoft,
+                  borderRadius: AppSpacing.borderRadiusControl,
                 ),
                 child: Center(
                   child: Icon(
@@ -675,19 +624,33 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                   Text(
                     'OnSupport AI Assistant',
                     style: AppFonts.sans(
-                      fontSize: 16,
+                      fontSize: AppTypeScale.body,
                       fontWeight: FontWeight.w700,
-                      color: context.appPalette.brandTitle,
+                      color: context.appPalette.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'Ativo',
-                    style: AppFonts.sans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: context.appPalette.success,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: context.appPalette.success,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Ativo',
+                        style: AppFonts.sans(
+                          fontSize: AppTypeScale.caption,
+                          fontWeight: FontWeight.w600,
+                          color: context.appPalette.success,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -719,35 +682,22 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
               constraints: const BoxConstraints(maxWidth: 520),
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    context.appPalette.primary.withValues(alpha: 0.25),
-                    context.appPalette.primary.withValues(alpha: 0.12),
-                  ],
-                ),
+                color: context.appPalette.primarySoft,
                 borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16.0),
-                  bottomLeft: Radius.circular(16.0),
-                  bottomRight: Radius.circular(16.0),
+                  topLeft: Radius.circular(AppSpacing.radiusCard),
+                  bottomLeft: Radius.circular(AppSpacing.radiusCard),
+                  bottomRight: Radius.circular(AppSpacing.radiusCard),
                   topRight: Radius.circular(4.0),
                 ),
                 border: Border.all(
-                  color: context.appPalette.brandTitle.withValues(alpha: 0.25),
-                  width: 1.0,
+                  color: context.appPalette.primary.withValues(alpha: 0.25),
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x1A0066FF),
-                    blurRadius: 12,
-                    offset: Offset(0, 2),
-                  ),
-                ],
               ),
               child: Text(
                 text,
                 style: AppFonts.sans(
-                  fontSize: 14,
-                  height: 1.4,
+                  fontSize: AppTypeScale.bodySmall,
+                  height: 1.5,
                   color: context.appPalette.textPrimary,
                 ),
               ),
@@ -771,12 +721,8 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
             height: 32,
             margin: const EdgeInsets.only(top: 4.0, right: 10.0),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: context.appPalette.surfaceContainer,
-              border: Border.all(
-                color: context.appPalette.cardBorder,
-                width: 1.0,
-              ),
+              color: context.appPalette.primarySoft,
+              borderRadius: AppSpacing.borderRadiusControl,
             ),
             child: Center(
               child: Icon(
@@ -793,11 +739,11 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
               constraints: const BoxConstraints(maxWidth: 560),
               padding: const EdgeInsets.all(18.0),
               decoration: BoxDecoration(
-                color: context.appPalette.surfaceContainer,
+                color: context.appPalette.surfaceContainerLow,
                 borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(16.0),
-                  bottomLeft: Radius.circular(16.0),
-                  bottomRight: Radius.circular(16.0),
+                  topRight: Radius.circular(AppSpacing.radiusCard),
+                  bottomLeft: Radius.circular(AppSpacing.radiusCard),
+                  bottomRight: Radius.circular(AppSpacing.radiusCard),
                   topLeft: Radius.circular(4.0),
                 ),
                 border: Border.all(
@@ -811,8 +757,8 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                   Text(
                     text,
                     style: AppFonts.sans(
-                      fontSize: 14,
-                      height: 1.4,
+                      fontSize: AppTypeScale.bodySmall,
+                      height: 1.5,
                       color: context.appPalette.textPrimary,
                     ),
                   ),
@@ -833,9 +779,9 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                     Text(
                       'Alguma dessas ações resolveu o problema?',
                       style: AppFonts.sans(
-                        fontSize: 13,
-                        fontStyle: FontStyle.italic,
-                        color: context.appPalette.textSecondary,
+                        fontSize: AppTypeScale.bodySmall,
+                        fontWeight: FontWeight.w600,
+                        color: context.appPalette.textLabel,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -850,17 +796,10 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                               ? null
                               : () => _finishTriage(true),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: context.appPalette.primary,
-                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14.0,
                               vertical: 12.0,
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            elevation: 4,
-                            shadowColor: const Color(0x660066FF),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1007,7 +946,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
           ),
           const SizedBox(width: 12),
           Text(
-            'Analisando o problema...',
+            'Analisando o problema…',
             style: AppFonts.sans(
               fontSize: 13,
               color: context.appPalette.textSecondary,
@@ -1053,7 +992,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                     ? 'Triagem concluída'
                     : _triageId != null
                     ? 'Informe se uma das soluções funcionou'
-                    : 'Descreva o problema de TI...',
+                    : 'Descreva o problema de TI…',
                 hintStyle: context.appTextStyles.inputPlaceholder,
                 filled: true,
                 fillColor: context.appPalette.inputBackground,
@@ -1061,37 +1000,29 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                   horizontal: 16.0,
                   vertical: 12.0,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: context.appPalette.inputBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(
-                    color: context.appPalette.inputBorderFocused,
-                  ),
-                ),
               ),
             ),
           ),
           const SizedBox(width: 10),
           IconButton(
+            tooltip: 'Enviar mensagem',
             onPressed: inputEnabled ? _handleSendMessage : null,
             style: IconButton.styleFrom(
               backgroundColor: context.appPalette.primary,
-              foregroundColor: Colors.white,
+              foregroundColor: context.appPalette.onPrimary,
+              disabledBackgroundColor: context.appPalette.surfaceContainerHigh,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppSpacing.borderRadiusControl,
               ),
               padding: const EdgeInsets.all(12.0),
             ),
             icon: _isLoadingTriage
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: context.appPalette.textSecondary,
                     ),
                   )
                 : Icon(Icons.send_rounded, size: 18),

@@ -8,6 +8,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../core/constants/support_areas.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_brand.dart';
 import '../profile/profile_screen.dart';
 import '../projects/projects_screen.dart';
 import '../tickets/tickets_screen.dart';
@@ -216,8 +217,6 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                             final checked = selected.contains(code);
                             return CheckboxListTile(
                               value: checked,
-                              activeColor: context.appPalette.primary,
-                              checkColor: Colors.white,
                               title: Text(
                                 area['nome'] as String? ?? code,
                                 style: context.appTextStyles.inputText,
@@ -427,24 +426,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
 
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: context.appPalette.surface,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 18),
-          ),
-          Text(
-            'Centro de comando',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: context.appPalette.brandTitle.withValues(alpha: 0.7),
-            ),
-          ),
-        ],
-      ),
+      title: const AppBrandTitle(),
       actions: [
         IconButton(
           tooltip: 'Atualizar',
@@ -461,7 +443,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       onChanged: (_) => setState(() {}),
       style: context.appTextStyles.inputText,
       decoration: InputDecoration(
-        hintText: 'Buscar por nome ou e-mail...',
+        hintText: 'Buscar por nome ou e-mail…',
         hintStyle: context.appTextStyles.inputPlaceholder,
         prefixIcon: Icon(
           Icons.search_rounded,

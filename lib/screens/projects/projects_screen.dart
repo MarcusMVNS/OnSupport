@@ -148,8 +148,6 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           ? FloatingActionButton(
               tooltip: 'Criar projeto',
               onPressed: () => _openProjectForm(),
-              backgroundColor: context.appPalette.primary,
-              foregroundColor: Colors.white,
               child: const Icon(Icons.add_rounded),
             )
           : null,
@@ -279,14 +277,14 @@ class _ProjectCard extends StatelessWidget {
     final palette = context.appPalette;
     return Material(
       color: palette.cardBackground,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: palette.cardBorder),
           ),
           child: Column(
@@ -442,7 +440,7 @@ class _ProjectStateCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 42),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(

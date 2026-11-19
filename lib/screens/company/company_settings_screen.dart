@@ -467,31 +467,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       body: AppBottomNavBar.frame(
         context,
         navigation,
-        Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 340,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -0.7),
-                      radius: 1,
-                      colors: [
-                        palette.primary.withValues(alpha: 0.09),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(child: _buildBody()),
-          ],
-        ),
+        SafeArea(child: _buildBody()),
       ),
     );
   }
@@ -875,14 +851,8 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: palette.primary, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: palette.primary.withValues(alpha: 0.16),
-            blurRadius: 20,
-          ),
-        ],
       ),
       child: content,
     );
@@ -1307,12 +1277,12 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           FilledButton.icon(
             onPressed: _isSaving || !valid ? null : _saveCompany,
             icon: _isSaving
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: context.appPalette.textSecondary,
                     ),
                   )
                 : Icon(
@@ -1322,7 +1292,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                   ),
             label: Text(
               _isSaving
-                  ? 'Salvando...'
+                  ? 'Salvando…'
                   : widget.onboardingRequired
                   ? 'Salvar e liberar acesso'
                   : 'Salvar alterações',
@@ -1365,15 +1335,8 @@ class _CompanyCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: palette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: accentColor ?? palette.cardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
       ),
       child: child,
     );

@@ -419,6 +419,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
         const SizedBox(height: 8),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [...previous, ?current],
+          ),
           child: Text(
             _queueFilter.description,
             key: ValueKey(_queueFilter),

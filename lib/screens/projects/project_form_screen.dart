@@ -411,11 +411,11 @@ class _ProjectFormScreenState extends State<ProjectFormScreen>
                 ? null
                 : _save,
             icon: isSubmitting
-                ? const SizedBox.square(
+                ? SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: context.appPalette.textSecondary,
                     ),
                   )
                 : const Icon(Icons.save_outlined),
@@ -492,7 +492,7 @@ class _ProjectSection extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(

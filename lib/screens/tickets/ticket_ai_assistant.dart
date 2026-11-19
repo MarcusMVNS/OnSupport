@@ -82,7 +82,7 @@ class _TicketAiAssistantState extends State<TicketAiAssistant> {
               ),
               const SizedBox(width: 10),
               Text(
-                'A IA está analisando o chamado...',
+                'A IA está analisando o chamado…',
                 style: TextStyle(color: palette.textSecondary, fontSize: 13),
               ),
             ],

@@ -102,7 +102,7 @@ class _RemoteAccessCardState extends State<RemoteAccessCard> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: palette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: palette.cardBorder),
       ),
       child: Form(

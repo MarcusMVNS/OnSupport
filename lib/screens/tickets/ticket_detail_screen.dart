@@ -1312,7 +1312,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             ),
             decoration: const InputDecoration(
               labelText: 'Nova nota interna',
-              hintText: 'Registre evidências, consultas, tabelas ou procedimentos técnicos...',
+              hintText: 'Registre evidências, consultas, tabelas ou procedimentos técnicos…',
             ),
           ),
           const SizedBox(height: 8),
@@ -1626,8 +1626,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 counterText: '',
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 hintText: _isRequester
-                    ? 'Escreva para a equipe técnica...'
-                    : 'Escreva para o requerente...',
+                    ? 'Escreva para a equipe técnica…'
+                    : 'Escreva para o requerente…',
               ),
             ),
           ),

@@ -231,8 +231,6 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
       floatingActionButton: !isDesktop && !_project.isClosed
           ? FloatingActionButton.extended(
               onPressed: isSubmitting ? null : _openCreateTask,
-              backgroundColor: context.appPalette.primary,
-              foregroundColor: Colors.white,
               icon: const Icon(Icons.add_task_rounded),
               label: const Text('Nova tarefa'),
             )
@@ -311,7 +309,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -879,7 +877,7 @@ class _KanbanColumn extends StatelessWidget {
             color: highlighted
                 ? context.appPalette.primary.withValues(alpha: 0.10)
                 : context.appPalette.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: highlighted
                   ? context.appPalette.primary
@@ -1411,7 +1409,7 @@ class _KanbanMessage extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(

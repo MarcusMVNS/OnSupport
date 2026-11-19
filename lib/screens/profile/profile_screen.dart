@@ -562,16 +562,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   PreferredSizeWidget _buildAppBar() {
-    final palette = context.appPalette;
     return AppBar(
       automaticallyImplyLeading: !widget.onboardingRequired,
       title: Text(
         widget.onboardingRequired ? 'Complete seu cadastro' : 'Perfil',
-        style: AppFonts.sans(
-          color: palette.brandTitle,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-        ),
       ),
       actions: widget.onboardingRequired
           ? [
@@ -583,10 +577,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(width: 8),
             ]
           : null,
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Divider(height: 1, color: palette.cardBorder),
-      ),
     );
   }
 
@@ -599,7 +589,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             CircularProgressIndicator(color: palette.primary),
             const SizedBox(height: 16),
-            const Text('Carregando seu perfil...'),
+            const Text('Carregando seu perfil…'),
           ],
         ),
       );
@@ -949,12 +939,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         shape: BoxShape.circle,
         color: palette.surfaceContainer,
         border: Border.all(color: palette.primary, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: palette.primary.withValues(alpha: 0.2),
-            blurRadius: 20,
-          ),
-        ],
       ),
       child: content,
     );
@@ -1256,12 +1240,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           FilledButton.icon(
             onPressed: _isSaving || !valid ? null : _saveProfile,
             icon: _isSaving
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: context.appPalette.textSecondary,
                     ),
                   )
                 : Icon(
@@ -1271,7 +1255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
             label: Text(
               _isSaving
-                  ? 'Salvando...'
+                  ? 'Salvando…'
                   : widget.onboardingRequired
                   ? 'Salvar e continuar'
                   : 'Salvar alterações',
@@ -1296,15 +1280,8 @@ class _Card extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: palette.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: accentColor ?? palette.cardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
       ),
       child: child,
     );
