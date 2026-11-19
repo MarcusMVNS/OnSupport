@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/backend/backend_action.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/theme/app_palette.dart';
+import '../../widgets/app_auth_layout.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 
@@ -118,124 +119,75 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.appPalette;
     final textStyles = context.appTextStyles;
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 400),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              decoration: BoxDecoration(
-                color: palette.cardBackground,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: palette.cardBorder),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x80000000),
-                    blurRadius: 30,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'OnSupport',
-                    style: textStyles.brandLogo,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Recuperar Senha',
-                    style: textStyles.screenTitle,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _codeSent
-                        ? 'Digite o código enviado para ${_emailController.text.trim()} e escolha uma nova senha.'
-                        : 'Informe o e-mail da sua conta para receber um código de verificação.',
-                    style: textStyles.screenSubtitle,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 28),
-                  if (!_codeSent)
-                    ..._buildEmailStep(context)
-                  else
-                    ..._buildResetStep(context),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: TextButton(
-                      onPressed: isSubmitting
-                          ? null
-                          : () => Navigator.pop(context),
-                      child: Text(
-                        'Voltar ao login',
-                        style: textStyles.linkText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return AppAuthLayout(
+      leading: TextButton.icon(
+        onPressed: isSubmitting ? null : () => Navigator.pop(context),
+        icon: const Icon(Icons.arrow_back_rounded),
+        label: const Text('Voltar ao login'),
+      ),
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Recuperar Senha', style: textStyles.screenTitle),
             ),
-          ),
+            const SizedBox(height: 6),
+            Text(
+              _codeSent
+                  ? 'Digite o código enviado para ${_emailController.text.trim()} e escolha uma nova senha.'
+                  : 'Informe o e-mail da sua conta para receber um código de verificação.',
+              style: textStyles.screenSubtitle,
+            ),
+            const SizedBox(height: 28),
+            if (!_codeSent)
+              ..._buildEmailStep(context)
+            else
+              ..._buildResetStep(context),
+          ],
         ),
       ),
     );
   }
 
-  Widget _label(BuildContext context, IconData icon, String text) {
-    final palette = context.appPalette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: palette.textLabel),
-          const SizedBox(width: 6),
-          Text(text, style: context.appTextStyles.fieldLabel),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildEmailStep(BuildContext context) => [
-    _label(context, Icons.mail_outline, 'E-mail'),
     AppTextField(
+      label: 'E-mail',
+      labelIcon: Icons.mail_outline,
       placeholder: 'usuario@empresa.com',
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
     ),
     const SizedBox(height: 20),
     AppPrimaryButton(
       label: isSubmitting ? 'Enviando…' : 'Enviar código',
-      icon: Icons.send_rounded,
       onPressed: isSubmitting ? null : _sendCode,
     ),
   ];
 
   List<Widget> _buildResetStep(BuildContext context) {
     final palette = context.appPalette;
-    final textStyles = context.appTextStyles;
     return [
-      _label(context, Icons.pin_outlined, 'Código de verificação'),
       AppTextField(
+        label: 'Código de verificação',
+        labelIcon: Icons.pin_outlined,
         placeholder: 'Código recebido por e-mail',
         controller: _codeController,
         keyboardType: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
       ),
       const SizedBox(height: 16),
-      _label(context, Icons.lock_outline, 'Nova senha'),
       AppTextField(
+        label: 'Nova senha',
+        labelIcon: Icons.lock_outline,
         placeholder: 'Mínimo de 8 caracteres',
         controller: _passwordController,
         obscureText: _obscurePassword,
+        autofillHints: const [AutofillHints.newPassword],
         suffixIcon: IconButton(
           tooltip: _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
           icon: Icon(
@@ -249,16 +201,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         ),
       ),
       const SizedBox(height: 16),
-      _label(context, Icons.lock_reset_outlined, 'Confirmar nova senha'),
       AppTextField(
+        label: 'Confirmar nova senha',
+        labelIcon: Icons.lock_reset_outlined,
         placeholder: 'Repita a nova senha',
         controller: _confirmController,
         obscureText: _obscurePassword,
+        autofillHints: const [AutofillHints.newPassword],
       ),
       const SizedBox(height: 20),
       AppPrimaryButton(
         label: isSubmitting ? 'Salvando…' : 'Redefinir senha',
-        icon: Icons.check_rounded,
         onPressed: isSubmitting ? null : _resetPassword,
       ),
       const SizedBox(height: 12),
@@ -267,15 +220,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         children: [
           TextButton(
             onPressed: isSubmitting ? null : _changeEmail,
-            child: Text('Trocar e-mail', style: textStyles.linkText),
+            child: const Text('Trocar e-mail'),
           ),
           TextButton(
             onPressed: isSubmitting || _resendIn > 0 ? null : _sendCode,
             child: Text(
               _resendIn > 0 ? 'Reenviar em ${_resendIn}s' : 'Reenviar código',
-              style: textStyles.linkText.copyWith(
-                color: _resendIn > 0 ? palette.textSecondary : null,
-              ),
             ),
           ),
         ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/constants/app_spacing.dart';
+import '../core/constants/app_text_styles.dart';
 import '../core/models/remote_access.dart';
 import '../core/theme/app_palette.dart';
 
@@ -20,25 +22,33 @@ class RemoteAccessPlatformPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.appPalette;
     return Container(
-      height: 48,
+      height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: palette.inputBackground,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: AppSpacing.borderRadiusControl,
         border: Border.all(color: palette.inputBorder),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String?>(
           value: value,
           isExpanded: true,
-          dropdownColor: palette.cardBackground,
-          style: TextStyle(color: palette.textPrimary, fontSize: 14),
+          dropdownColor: palette.surface,
+          borderRadius: AppSpacing.borderRadiusCard,
+          icon: Icon(Icons.expand_more_rounded, color: palette.textSecondary),
+          style: AppFonts.sans(
+            color: palette.textPrimary,
+            fontSize: AppTypeScale.body,
+          ),
           items: [
             DropdownMenuItem<String?>(
               value: null,
               child: Text(
                 'Não informar',
-                style: TextStyle(color: palette.textSecondary),
+                style: AppFonts.sans(
+                  color: palette.textSecondary,
+                  fontSize: AppTypeScale.body,
+                ),
               ),
             ),
             for (final entry in RemoteAccess.platforms.entries)

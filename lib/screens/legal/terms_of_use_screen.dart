@@ -57,10 +57,9 @@ class TermsOfUseScreen extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           section.body,
-                          style: TextStyle(
-                            color: palette.textSecondary,
-                            fontSize: 14,
-                            height: 1.5,
+                          style: textStyles.body.copyWith(
+                            color: palette.textLabel,
+                            height: 1.6,
                           ),
                         ),
                         const SizedBox(height: 18),
@@ -75,7 +74,6 @@ class TermsOfUseScreen extends StatelessWidget {
                   ),
                   child: AppPrimaryButton(
                     label: 'Li e concordo',
-                    icon: Icons.check_rounded,
                     onPressed: () => Navigator.pop(context, true),
                   ),
                 ),

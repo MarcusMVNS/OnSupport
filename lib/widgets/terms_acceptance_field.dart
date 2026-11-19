@@ -56,12 +56,6 @@ class _TermsAcceptanceFieldState extends State<TermsAcceptanceField> {
             height: 24,
             child: Checkbox(
               value: widget.value,
-              activeColor: palette.primary,
-              checkColor: Colors.white,
-              side: BorderSide(color: palette.inputBorder, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4.0),
-              ),
               onChanged: widget.enabled
                   ? (value) => widget.onChanged(value ?? false)
                   : null,
@@ -76,17 +70,15 @@ class _TermsAcceptanceFieldState extends State<TermsAcceptanceField> {
               child: Text.rich(
                 TextSpan(
                   text: 'Li e concordo com os ',
-                  style: textStyles.footerLabel.copyWith(
-                    fontSize: 12.0,
-                    height: 1.3,
-                  ),
+                  style: textStyles.footerLabel.copyWith(height: 1.45),
                   children: [
                     TextSpan(
                       text: 'Termos de Uso',
                       recognizer: _openTerms,
                       style: TextStyle(
-                        color: palette.brandTitle,
+                        color: palette.link,
                         decoration: TextDecoration.underline,
+                        decorationColor: palette.link,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

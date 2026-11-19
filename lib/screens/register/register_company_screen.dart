@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../../core/backend/backend_action.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/legal/terms_of_use.dart';
+import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_palette.dart';
+import '../../widgets/app_auth_layout.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/terms_acceptance_field.dart';
@@ -92,186 +94,116 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
     if (_createdCompanyCode != null) {
       return _buildCompanyCreated();
     }
-    return Scaffold(
-      backgroundColor: context.appPalette.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 24.0,
+    final palette = context.appPalette;
+    final textStyles = context.appTextStyles;
+    return AppAuthLayout(
+      maxFormWidth: 440,
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Cadastro de Empresa', style: textStyles.screenTitle),
             ),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 420),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 32.0,
-              ),
-              decoration: BoxDecoration(
-                color: context.appPalette.cardBackground,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: context.appPalette.cardBorder,
-                  width: 1.0,
+            const SizedBox(height: 6),
+            Text(
+              'Configure sua conta organizacional principal.',
+              style: textStyles.screenSubtitle,
+            ),
+            const SizedBox(height: 28),
+            _buildSectionHeader('Dados da organização'),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'Nome da Empresa',
+              labelIcon: Icons.business_outlined,
+              placeholder: 'ex: CyberDyne Systems',
+              controller: _companyNameController,
+              autofillHints: const [AutofillHints.organizationName],
+            ),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'E-mail Corporativo',
+              labelIcon: Icons.mail_outline_rounded,
+              placeholder: 'admin@empresa.com',
+              controller: _corporateEmailController,
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 28),
+            _buildSectionHeader('Dados do super-admin'),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'Nome Completo',
+              labelIcon: Icons.person_outline_rounded,
+              placeholder: 'Nome do Administrador',
+              controller: _adminNameController,
+              autofillHints: const [AutofillHints.name],
+            ),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'E-mail',
+              labelIcon: Icons.alternate_email_rounded,
+              placeholder: 'admin@exemplo.com',
+              controller: _adminEmailController,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+            ),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'Senha',
+              labelIcon: Icons.lock_outline_rounded,
+              placeholder: '••••••••',
+              controller: _adminPasswordController,
+              obscureText: _obscurePassword,
+              autofillHints: const [AutofillHints.newPassword],
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: palette.textSecondary,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x80000000),
-                    blurRadius: 30,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Logo OnSupport
-                  Text(
-                    'OnSupport',
-                    style: context.appTextStyles.brandLogo,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Título e Subtítulo
-                  Text(
-                    'Cadastro de Empresa',
-                    style: context.appTextStyles.screenTitle,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Configure sua conta organizacional principal.',
-                    style: context.appTextStyles.screenSubtitle,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // SEÇÃO 1: DADOS DA ORGANIZAÇÃO
-                  _buildSectionHeader('Dados da organização'),
-                  const SizedBox(height: 14),
-
-                  // Campo: Nome da Empresa
-                  _buildFieldLabel(Icons.business_outlined, 'Nome da Empresa'),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    placeholder: 'ex: CyberDyne Systems',
-                    controller: _companyNameController,
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Campo: E-mail Corporativo
-                  _buildFieldLabel(
-                    Icons.mail_outline_rounded,
-                    'E-mail Corporativo',
-                  ),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    placeholder: 'admin@empresa.com',
-                    controller: _corporateEmailController,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // SEÇÃO 2: DADOS DO SUPER-ADMIN
-                  _buildSectionHeader('Dados do super-admin'),
-                  const SizedBox(height: 14),
-
-                  // Campo: Nome Completo
-                  _buildFieldLabel(
-                    Icons.person_outline_rounded,
-                    'Nome Completo',
-                  ),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    placeholder: 'Nome do Administrador',
-                    controller: _adminNameController,
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Campo: E-mail
-                  _buildFieldLabel(Icons.alternate_email_rounded, 'E-mail'),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    placeholder: 'admin@exemplo.com',
-                    controller: _adminEmailController,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Campo: Senha
-                  _buildFieldLabel(Icons.lock_outline_rounded, 'Senha'),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    placeholder: '••••••••',
-                    controller: _adminPasswordController,
-                    obscureText: _obscurePassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 20,
-                        color: context.appPalette.textSecondary,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Aceite dos Termos de Uso
-                  TermsAcceptanceField(
-                    value: _agreeToTerms,
-                    enabled: !isSubmitting,
-                    trailingText: ' e reconheço que esta conta será o Super-Admin organizacional.',
-                    onChanged: (value) => setState(() => _agreeToTerms = value),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Botão: CRIAR ORGANIZAÇÃO
-                  AppPrimaryButton(
-                    label: isSubmitting ? 'Criando…' : 'Criar organização',
-                    icon: Icons.arrow_forward_rounded,
-                    onPressed: isSubmitting ? null : _register,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Rodapé: Acessar Console
-                  Center(
-                    child: GestureDetector(
-                      onTap: () {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
-                        }
-                      },
-                      child: Text.rich(
-                        TextSpan(
-                          text: 'Já possui registro? ',
-                          style: context.appTextStyles.footerLabel,
-                          children: [
-                            TextSpan(
-                              text: 'Voltar ao Login',
-                              style: context.appTextStyles.footerLabel.copyWith(
-                                color: context.appPalette.brandTitle,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
+                onPressed: () {
+                  setState(() {
+                    _obscurePassword = !_obscurePassword;
+                  });
+                },
               ),
             ),
-          ),
+            const SizedBox(height: 20),
+            TermsAcceptanceField(
+              value: _agreeToTerms,
+              enabled: !isSubmitting,
+              trailingText: ' e reconheço que esta conta será o Super-Admin organizacional.',
+              onChanged: (value) => setState(() => _agreeToTerms = value),
+            ),
+            const SizedBox(height: 24),
+            AppPrimaryButton(
+              label: isSubmitting ? 'Criando…' : 'Criar organização',
+              onPressed: isSubmitting ? null : _register,
+            ),
+            const SizedBox(height: 20),
+            const Divider(),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Já possui registro?', style: textStyles.footerLabel),
+                TextButton(
+                  onPressed: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    }
+                  },
+                  child: const Text('Voltar ao login'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -279,134 +211,102 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
 
   Widget _buildCompanyCreated() {
     final palette = context.appPalette;
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 460),
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: palette.cardBackground,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: palette.cardBorder),
+    final textStyles = context.appTextStyles;
+    return AppAuthLayout(
+      maxFormWidth: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                color: palette.success,
+                size: 28,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: palette.primary.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.check_rounded,
-                      color: palette.primary,
-                      size: 38,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
+              const SizedBox(width: 10),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
                     'Empresa criada com sucesso',
-                    style: context.appTextStyles.screenTitle,
-                    textAlign: TextAlign.center,
+                    style: textStyles.screenTitle,
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Guarde este código. Ele será obrigatório para o login do super-admin e para o cadastro dos demais usuários.',
-                    style: context.appTextStyles.screenSubtitle,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.inputBackground,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: palette.inputBorder),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          'Código da empresa',
-                          style: context.appTextStyles.sectionHeader,
-                        ),
-                        const SizedBox(height: 8),
-                        SelectableText(
-                          _createdCompanyCode!,
-                          key: const Key('created-company-code'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _copyCompanyCode,
-                    icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Copiar código'),
-                  ),
-                  const SizedBox(height: 16),
-                  AppPrimaryButton(
-                    label: 'Ir para o login',
-                    icon: Icons.login_rounded,
-                    onPressed: _goToLogin,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Se a confirmação de e-mail estiver ativada, confirme sua conta antes de entrar.',
-                    style: context.appTextStyles.footerLabel,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'No primeiro acesso, conclua seu perfil e os dados obrigatórios da empresa.',
-                    style: context.appTextStyles.footerLabel,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Guarde este código. Ele será obrigatório para o login do super-admin e para o cadastro dos demais usuários.',
+            style: textStyles.screenSubtitle,
+          ),
+          const SizedBox(height: 24),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: AppSpacing.borderRadiusCard,
+              border: Border.all(color: palette.cardBorder),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Código da empresa', style: textStyles.caption),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        _createdCompanyCode!,
+                        key: const Key('created-company-code'),
+                        style: AppFonts.mono(
+                          color: palette.textPrimary,
+                          fontSize: AppTypeScale.heading,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _copyCompanyCode,
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Copiar código'),
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(height: 24),
+          AppPrimaryButton(label: 'Ir para o login', onPressed: _goToLogin),
+          const SizedBox(height: 16),
+          Text(
+            'Se a confirmação de e-mail estiver ativada, confirme sua conta antes de entrar.',
+            style: textStyles.caption,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'No primeiro acesso, conclua seu perfil e os dados obrigatórios da empresa.',
+            style: textStyles.caption,
+          ),
+        ],
       ),
     );
   }
 
-  /// Cabeçalho de seção com linha divisória sutil
+  /// Título de seção do formulário.
   Widget _buildSectionHeader(String title) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: context.appTextStyles.sectionHeader),
-        const SizedBox(height: 6),
-        Container(height: 1, color: context.appPalette.cardBorder),
-      ],
-    );
-  }
-
-  /// Label de campo com ícone
-  Widget _buildFieldLabel(IconData icon, String label) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: context.appPalette.textLabel),
-        const SizedBox(width: 6),
-        Text(label, style: context.appTextStyles.fieldLabel),
+        Semantics(
+          header: true,
+          child: Text(title, style: context.appTextStyles.sectionHeader),
+        ),
+        const SizedBox(height: 8),
+        const Divider(),
       ],
     );
   }
