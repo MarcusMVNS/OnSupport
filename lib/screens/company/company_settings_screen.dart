@@ -576,10 +576,8 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                       _buildOperationCard(),
                     ],
                   ],
-                  const SizedBox(height: 24),
-                  _buildSaveBar(),
                   if (!widget.onboardingRequired) ...[
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 20),
                     if (desktop)
                       const Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -595,6 +593,10 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                       const CompanyDepartmentsCard(),
                     ],
                   ],
+                  // Fecha a página: salva os dados da empresa acima. Áreas e
+                  // departamentos têm o próprio botão "Salvar" no diálogo.
+                  const SizedBox(height: 24),
+                  _buildSaveBar(),
                   if (widget.onboardingRequired) ...[
                     const SizedBox(height: 14),
                     Center(
