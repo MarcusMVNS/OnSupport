@@ -9,6 +9,7 @@ import '../../core/models/queue_filter.dart';
 import '../../core/models/ticket_status.dart';
 import '../../core/theme/app_palette.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/app_brand.dart';
 import '../company/company_settings_screen.dart';
 import '../profile/profile_screen.dart';
 import '../projects/projects_screen.dart';
@@ -320,37 +321,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
-      backgroundColor: context.appPalette.surface.withValues(alpha: 0.9),
-      elevation: 0,
-      title: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [Color(0xFF0066FF), Color(0xFF001849)],
-              ),
-            ),
-            child: Icon(
-              Icons.analytics_outlined,
-              size: 18,
-              color: context.appPalette.brandTitle,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
-          ),
-        ],
-      ),
+      title: const AppBrandTitle(),
       actions: [
         IconButton(
           tooltip: 'Atualizar dashboard',
           onPressed: _loading ? null : _loadDashboard,
-          icon: Icon(Icons.refresh_rounded),
+          icon: const Icon(Icons.refresh_rounded),
         ),
         const SizedBox(width: 8),
       ],
@@ -382,30 +358,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final title = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Olá, $firstName!',
-              style: AppFonts.sans(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                color: context.appPalette.textPrimary,
+            Semantics(
+              header: true,
+              child: Text(
+                'Olá, $firstName!',
+                style: context.appTextStyles.screenTitle.copyWith(
+                  fontSize: AppTypeScale.headingLarge,
+                ),
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(subtitle, style: context.appTextStyles.screenSubtitle),
           ],
         );
         final periods = Wrap(
-          spacing: 7,
+          spacing: 6,
           children: [7, 30, 90]
               .map(
                 (days) => ChoiceChip(
                   label: Text('$days dias'),
+                  showCheckmark: false,
                   selected: _periodDays == days,
                   onSelected: _loading ? null : (_) => _selectPeriod(days),
-                  selectedColor: context.appPalette.primary.withValues(
-                    alpha: 0.3,
-                  ),
-                  backgroundColor: context.appPalette.surfaceContainer,
                   side: BorderSide(
                     color: _periodDays == days
                         ? context.appPalette.primary
@@ -439,14 +413,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Abrir novo chamado',
         subtitle: 'Descreva o problema para iniciar a triagem de TI.',
         icon: Icons.add_comment_rounded,
-        color: context.appPalette.primary,
+        primary: true,
         onTap: _openTriage,
       ),
       _quickAction(
         title: 'Meus tickets',
         subtitle: 'Consulte todos os seus chamados ativos.',
         icon: Icons.confirmation_number_outlined,
-        color: const Color(0xFF6C7CFF),
         onTap: _openTickets,
       ),
       if (_canAccessQueue)
@@ -455,8 +428,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           subtitle: _isAdmin
               ? 'Acompanhe todos os chamados ativos da empresa.'
               : 'Veja os chamados das suas áreas de atuação.',
-          icon: Icons.view_list_rounded,
-          color: const Color(0xFF00A7A0),
+          icon: Icons.inbox_outlined,
           onTap: () => _openTickets(queueMode: true),
         ),
       if (_isAdmin)
@@ -464,7 +436,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Gerenciar usuários',
           subtitle: 'Revise acessos, papéis e áreas da equipe.',
           icon: Icons.manage_accounts_outlined,
-          color: const Color(0xFF9A67EA),
           onTap: _openUsers,
         ),
     ];
@@ -474,10 +445,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final columns = desktop ? 2 : 1;
         final width = columns == 1
             ? constraints.maxWidth
-            : (constraints.maxWidth - 14) / 2;
+            : (constraints.maxWidth - 12) / 2;
         return Wrap(
-          spacing: 14,
-          runSpacing: 14,
+          spacing: 12,
+          runSpacing: 12,
           children: actions
               .map((action) => SizedBox(width: width, child: action))
               .toList(growable: false),
@@ -490,48 +461,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required String title,
     required String subtitle,
     required IconData icon,
-    required Color color,
     required VoidCallback onTap,
+    bool primary = false,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
+    final palette = context.appPalette;
+    final accent = primary ? palette.primary : palette.textSecondary;
+    return Material(
+      color: primary ? palette.primarySoft : palette.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusCard,
+        side: BorderSide(
+          color: primary
+              ? palette.primary.withValues(alpha: 0.45)
+              : palette.cardBorder,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(10),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppSpacing.borderRadiusCard,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: primary ? palette.primary : palette.surfaceContainer,
+                  borderRadius: AppSpacing.borderRadiusControl,
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: primary ? palette.onPrimary : palette.textLabel,
+                ),
               ),
-              child: Icon(icon, color: color),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: context.appTextStyles.screenTitle.copyWith(
-                      fontSize: 16,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppFonts.sans(
+                        fontSize: AppTypeScale.body,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(subtitle, style: context.appTextStyles.screenSubtitle),
-                ],
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: context.appTextStyles.screenSubtitle),
+                  ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: color),
-          ],
+              Icon(Icons.chevron_right_rounded, color: accent),
+            ],
+          ),
         ),
       ),
     );
@@ -562,6 +547,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMetricCard(Map<String, dynamic> metric) {
+    final palette = context.appPalette;
     final key = metric['chave'] as String? ?? '';
     final color = _metricColor(key);
     final configuredDestination = metric['destino'] as String?;
@@ -570,49 +556,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
         (_effectiveRole == UserRole.technician && key == 'encerrados'
             ? 'fila'
             : null);
-    return InkWell(
-      onTap: destination == null ? null : () => _openMetric(destination, key),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: 138,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: context.appPalette.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.appPalette.cardBorder),
+    final label = metric['rotulo'] as String? ?? 'Indicador';
+    return Semantics(
+      button: destination != null,
+      label: '$label: ${metric['valor'] ?? 0}',
+      excludeSemantics: true,
+      child: Material(
+        color: palette.cardBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderRadiusCard,
+          side: BorderSide(color: palette.cardBorder),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
+        child: InkWell(
+          onTap: destination == null
+              ? null
+              : () => _openMetric(destination, key),
+          borderRadius: AppSpacing.borderRadiusCard,
+          child: Container(
+            height: 120,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(_metricIcon(key), color: color, size: 20),
-                const Spacer(),
-                if (destination != null)
-                  Icon(
-                    Icons.north_east_rounded,
-                    color: context.appPalette.textSecondary,
-                    size: 15,
+                Row(
+                  children: [
+                    Icon(_metricIcon(key), color: color, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.appTextStyles.caption.copyWith(
+                          color: palette.textLabel,
+                        ),
+                      ),
+                    ),
+                    if (destination != null)
+                      Icon(
+                        Icons.north_east_rounded,
+                        color: palette.textSecondary,
+                        size: 15,
+                      ),
+                  ],
+                ),
+                Text(
+                  '${metric['valor'] ?? 0}',
+                  style: AppFonts.sans(
+                    color: palette.textPrimary,
+                    fontSize: AppTypeScale.display,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.8,
+                    height: 1,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
+                ),
               ],
             ),
-            Text(
-              '${metric['valor'] ?? 0}',
-              style: AppFonts.sans(
-                color: color,
-                fontSize: 32,
-                fontWeight: FontWeight.w700,
-                height: 1,
-              ),
-            ),
-            Text(
-              metric['rotulo'] as String? ?? 'Indicador',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.appTextStyles.screenSubtitle,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -633,17 +635,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
       icon: Icons.account_tree_outlined,
       items: areas,
       labelFor: (item) => item['nome'] as String? ?? 'Área',
-      colorFor: (_) => context.appPalette.brandTitle,
+      colorFor: (_) => context.appPalette.primary,
     );
     if (!desktop) {
-      return Column(children: [left, const SizedBox(height: 14), right]);
+      return Column(children: [left, const SizedBox(height: 12), right]);
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: left),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(child: right),
+      ],
+    );
+  }
+
+  Widget _panel({required Widget child, EdgeInsets? padding}) {
+    return Container(
+      padding: padding ?? const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: context.appPalette.cardBackground,
+        borderRadius: AppSpacing.borderRadiusCard,
+        border: Border.all(color: context.appPalette.cardBorder),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _panelTitle(IconData icon, String title, {Widget? trailing}) {
+    final palette = context.appPalette;
+    return Row(
+      children: [
+        Icon(icon, color: palette.textSecondary, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: AppFonts.sans(
+                fontSize: AppTypeScale.body,
+                fontWeight: FontWeight.w700,
+                color: palette.textPrimary,
+              ),
+            ),
+          ),
+        ),
+        ?trailing,
       ],
     );
   }
@@ -655,31 +693,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required String Function(Map<String, dynamic>) labelFor,
     required Color Function(Map<String, dynamic>) colorFor,
   }) {
+    final palette = context.appPalette;
     final maxValue = items.fold<int>(0, (current, item) {
       final total = (item['total'] as num? ?? 0).toInt();
       return total > current ? total : current;
     });
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
+    return _panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(icon, color: context.appPalette.brandTitle, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: context.appTextStyles.screenTitle.copyWith(fontSize: 16),
-              ),
-            ],
-          ),
-          const SizedBox(height: 17),
+          _panelTitle(icon, title),
+          const SizedBox(height: 18),
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
@@ -695,33 +719,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final color = colorFor(item);
               final fraction = maxValue == 0 ? 0.0 : total / maxValue;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 13),
+                padding: const EdgeInsets.only(bottom: 14),
                 child: Column(
                   children: [
                     Row(
                       children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             labelFor(item),
-                            style: context.appTextStyles.screenSubtitle,
+                            style: context.appTextStyles.body.copyWith(
+                              color: palette.textLabel,
+                            ),
                           ),
                         ),
                         Text(
                           '$total',
-                          style: context.appTextStyles.fieldLabel.copyWith(
-                            color: color,
+                          style: AppFonts.sans(
+                            fontSize: AppTypeScale.bodySmall,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
+                      borderRadius: AppSpacing.borderRadiusFull,
                       child: LinearProgressIndicator(
                         value: fraction,
                         minHeight: 6,
                         color: color,
-                        backgroundColor: context.appPalette.surfaceContainer,
+                        backgroundColor: palette.surfaceContainer,
                       ),
                     ),
                   ],
@@ -735,39 +773,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildRecentSection() {
     final tickets = _list('recentes');
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
+    return _panel(
+      padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.history_rounded,
-                color: context.appPalette.brandTitle,
-                size: 21,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Atividade recente',
-                  style: context.appTextStyles.screenTitle.copyWith(
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _openTickets(queueMode: _canAccessQueue),
-                child: const Text('Ver todos'),
-              ),
-            ],
+          _panelTitle(
+            Icons.history_rounded,
+            'Atividade recente',
+            trailing: TextButton(
+              onPressed: () => _openTickets(queueMode: _canAccessQueue),
+              child: const Text('Ver todos'),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (tickets.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
@@ -778,40 +797,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             )
           else
-            ...tickets.map(_recentTicketTile),
+            for (var i = 0; i < tickets.length; i++) ...[
+              if (i > 0) const Divider(),
+              _recentTicketTile(tickets[i]),
+            ],
         ],
       ),
     );
   }
 
   Widget _recentTicketTile(Map<String, dynamic> ticket) {
+    final palette = context.appPalette;
     final status = ticket['estado'] as String?;
     return InkWell(
       onTap: () => _openRecentTicket(ticket),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: context.appPalette.surfaceContainer,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.appPalette.cardBorder),
-        ),
+      borderRadius: AppSpacing.borderRadiusControl,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: _statusColor(status).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                _statusIcon(status),
-                color: _statusColor(status),
-                size: 20,
-              ),
-            ),
+            Icon(_statusIcon(status), color: _statusColor(status), size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -821,16 +826,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ticket['titulo'] as String? ?? 'Chamado',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.appTextStyles.fieldLabel,
+                    style: AppFonts.sans(
+                      fontSize: AppTypeScale.bodySmall,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     _canAccessQueue
                         ? '${ticket['area_nome'] ?? 'Área'} • ${ticket['requerente_nome'] ?? 'Requerente'}'
                         : '${ticket['area_nome'] ?? 'Área'} • ${_statusLabel(status)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.appTextStyles.screenSubtitle,
+                    style: context.appTextStyles.caption,
                   ),
                 ],
               ),
@@ -840,13 +849,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 _statusBadge(status),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   _relativeDate(ticket['ultima_atividade_em']),
-                  style: AppFonts.sans(
-                    color: context.appPalette.textSecondary,
-                    fontSize: 12,
-                  ),
+                  style: context.appTextStyles.caption,
                 ),
               ],
             ),
@@ -856,77 +862,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _statusBadge(String? status) {
-    final color = _statusColor(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        _statusLabel(status),
-        style: AppFonts.sans(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
+  Widget _statusBadge(String? status) =>
+      AppStatusBadge(status: TicketStatus.fromDatabase(status));
 
   Widget _buildLoadError() {
-    return Container(
-      margin: const EdgeInsets.only(top: 80),
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.appPalette.cardBorder),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.query_stats_rounded,
-            color: context.appPalette.textSecondary,
-            size: 42,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _loadError ?? 'Dashboard indisponível.',
-            textAlign: TextAlign.center,
-            style: context.appTextStyles.screenSubtitle,
-          ),
-          if (BackendConfig.isConfigured) ...[
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: _loadDashboard,
-              child: const Text('Tentar novamente'),
+    return Padding(
+      padding: const EdgeInsets.only(top: 80),
+      child: _panel(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Icon(
+              Icons.query_stats_rounded,
+              color: context.appPalette.textSecondary,
+              size: 40,
             ),
+            const SizedBox(height: 12),
+            Text(
+              _loadError ?? 'Dashboard indisponível.',
+              textAlign: TextAlign.center,
+              style: context.appTextStyles.screenSubtitle,
+            ),
+            if (BackendConfig.isConfigured) ...[
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: _loadDashboard,
+                child: const Text('Tentar novamente'),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildInlineError() {
+    final palette = context.appPalette;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: context.appPalette.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: context.appPalette.error.withValues(alpha: 0.25),
-        ),
+        color: palette.error.withValues(alpha: 0.08),
+        borderRadius: AppSpacing.borderRadiusCard,
+        border: Border.all(color: palette.error.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud_off_rounded,
-            color: context.appPalette.error,
-            size: 18,
-          ),
+          Icon(Icons.cloud_off_rounded, color: palette.error, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -944,11 +925,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Color _metricColor(String key) => switch (key) {
-    'solucionado' => _warningColor,
-    'encerrados' || 'encerrados_ia' => context.appPalette.success,
-    'usuarios_pendentes' => context.appPalette.error,
-    'tecnicos_ativos' || 'atribuidos' => context.appPalette.link,
-    _ => context.appPalette.brandTitle,
+    'solucionado' => context.appPalette.statusSolved,
+    'encerrados' || 'encerrados_ia' => context.appPalette.statusClosed,
+    'usuarios_pendentes' => context.appPalette.warning,
+    'atribuidos' => context.appPalette.statusProgress,
+    'tecnicos_ativos' => context.appPalette.link,
+    _ => context.appPalette.statusNew,
   };
 
   IconData _metricIcon(String key) => switch (key) {
@@ -963,16 +945,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   };
 
   Color _statusColor(String? status) =>
-      switch (TicketStatus.fromDatabase(status)) {
-        TicketStatus.closed => context.appPalette.success,
-        TicketStatus.solved => _warningColor,
-        TicketStatus.inProgress => context.appPalette.link,
-        TicketStatus.newTicket => context.appPalette.error,
-      };
-
-  Color get _warningColor => Theme.of(context).brightness == Brightness.light
-      ? const Color(0xFF7A5700)
-      : const Color(0xFFFFD166);
+      context.appPalette.statusColor(TicketStatus.fromDatabase(status));
 
   IconData _statusIcon(String? status) =>
       switch (TicketStatus.fromDatabase(status)) {
