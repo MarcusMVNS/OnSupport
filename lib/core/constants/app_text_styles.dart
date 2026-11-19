@@ -3,177 +3,221 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import '../theme/app_palette.dart';
 
-/// Estilos tipográficos refinados para o OnSupport (Sora e Inter).
+/// Famílias tipográficas do OnSupport.
+///
+/// Hanken Grotesk em toda a interface (títulos e corpo); JetBrains Mono só
+/// para dados que são código de fato: ID do chamado, código da empresa e
+/// código de acesso remoto.
+class AppFonts {
+  AppFonts._();
+
+  /// Mesma assinatura de `GoogleFonts.<família>`.
+  static const sans = GoogleFonts.hankenGrotesk;
+  static const mono = GoogleFonts.jetBrainsMono;
+
+  static TextTheme sansTextTheme([TextTheme? base]) =>
+      GoogleFonts.hankenGroteskTextTheme(base);
+}
+
+/// Escala tipográfica única (px): 12 · 14 · 16 · 18 · 20 · 24 · 28 · 32.
+class AppTypeScale {
+  AppTypeScale._();
+
+  static const double caption = 12;
+  static const double bodySmall = 14;
+  static const double body = 16;
+  static const double titleSmall = 18;
+  static const double title = 20;
+  static const double heading = 24;
+  static const double headingLarge = 28;
+  static const double display = 32;
+}
+
+/// Estilos estáticos legados (tema escuro). Prefira `context.appTextStyles`.
 class AppTextStyles {
-  // Logo OnSupport
-  static TextStyle brandLogo = GoogleFonts.sora(
-    fontSize: 34,
-    fontWeight: FontWeight.w700,
+  static TextStyle brandLogo = AppFonts.sans(
+    fontSize: AppTypeScale.display,
+    fontWeight: FontWeight.w800,
     color: AppColors.brandTitle,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
   );
 
-  // Título: Acesso ao Sistema
-  static TextStyle screenTitle = GoogleFonts.sora(
-    fontSize: 22,
+  static TextStyle screenTitle = AppFonts.sans(
+    fontSize: AppTypeScale.heading,
     fontWeight: FontWeight.w700,
     color: AppColors.textWhite,
+    letterSpacing: -0.3,
   );
 
-  // Subtítulo: Centro de Comando
-  static TextStyle screenSubtitle = GoogleFonts.inter(
-    fontSize: 13,
+  static TextStyle screenSubtitle = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w400,
     color: AppColors.textGray,
   );
 
-  // Labels dos Campos e Seções
-  static TextStyle sectionHeader = GoogleFonts.inter(
-    fontSize: 11,
+  static TextStyle sectionHeader = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w700,
-    color: AppColors.brandTitle,
-    letterSpacing: 1.2,
+    color: AppColors.textWhite,
   );
 
-  static TextStyle fieldLabel = GoogleFonts.inter(
-    fontSize: 13,
+  static TextStyle fieldLabel = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w600,
     color: AppColors.textLabel,
   );
 
-  // Texto digitado e placeholder no Input
-  static TextStyle inputText = GoogleFonts.inter(
-    fontSize: 15,
+  static TextStyle inputText = AppFonts.sans(
+    fontSize: AppTypeScale.body,
     fontWeight: FontWeight.w400,
     color: AppColors.textWhite,
   );
 
-  static TextStyle inputPlaceholder = GoogleFonts.inter(
-    fontSize: 15,
+  static TextStyle inputPlaceholder = AppFonts.sans(
+    fontSize: AppTypeScale.body,
     fontWeight: FontWeight.w400,
     color: AppColors.textGray,
   );
 
-  // Link: Esqueci a senha?
-  static TextStyle linkText = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
+  static TextStyle linkText = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
     color: AppColors.linkColor,
   );
 
-  // Botões
-  static TextStyle buttonPrimary = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
+  static TextStyle buttonPrimary = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
     color: Colors.white,
-    letterSpacing: 0.8,
   );
 
-  static TextStyle buttonSecondary = GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
+  static TextStyle buttonSecondary = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
     color: Colors.white,
-    letterSpacing: 0.8,
   );
 
-  static TextStyle footerLabel = GoogleFonts.inter(
-    fontSize: 14,
+  static TextStyle footerLabel = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w400,
     color: AppColors.textGray,
   );
 
-  static TextStyle adminButton = GoogleFonts.inter(
-    fontSize: 14,
+  static TextStyle adminButton = AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w600,
     color: AppColors.adminButtonText,
   );
 }
 
-/// Theme-aware typography for widgets that must react to the selected
-/// appearance without duplicating font metrics across the application.
-///
-/// The static members on [AppTextStyles] remain available for legacy screens
-/// while they are migrated. New code should use `context.appTextStyles`.
+/// Tipografia que reage ao tema claro/escuro. Use `context.appTextStyles`.
 @immutable
 class ResolvedAppTextStyles {
   const ResolvedAppTextStyles(this.palette);
 
   final AppPalette palette;
 
-  TextStyle get brandLogo => GoogleFonts.sora(
-    fontSize: 34,
-    fontWeight: FontWeight.w700,
-    color: palette.brandTitle,
-    letterSpacing: -0.5,
+  /// Logotipo "OnSupport": o único lugar em que o tipo vira desenho.
+  TextStyle get brandLogo => AppFonts.sans(
+    fontSize: AppTypeScale.display,
+    fontWeight: FontWeight.w800,
+    color: palette.textPrimary,
+    letterSpacing: -0.8,
+    height: 1.1,
   );
 
-  TextStyle get screenTitle => GoogleFonts.sora(
-    fontSize: 22,
+  TextStyle get screenTitle => AppFonts.sans(
+    fontSize: AppTypeScale.heading,
     fontWeight: FontWeight.w700,
     color: palette.textPrimary,
+    letterSpacing: -0.3,
+    height: 1.25,
   );
 
-  TextStyle get screenSubtitle => GoogleFonts.inter(
-    fontSize: 13,
+  TextStyle get screenSubtitle => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w400,
     color: palette.textSecondary,
+    height: 1.45,
   );
 
-  TextStyle get sectionHeader => GoogleFonts.inter(
-    fontSize: 11,
+  /// Título de seção dentro de cards e formulários (sem caixa alta).
+  TextStyle get sectionHeader => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w700,
-    color: palette.brandTitle,
-    letterSpacing: 1.2,
+    color: palette.textPrimary,
+    height: 1.4,
   );
 
-  TextStyle get fieldLabel => GoogleFonts.inter(
-    fontSize: 13,
+  TextStyle get fieldLabel => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w600,
     color: palette.textLabel,
   );
 
-  TextStyle get inputText => GoogleFonts.inter(
-    fontSize: 15,
+  TextStyle get inputText => AppFonts.sans(
+    fontSize: AppTypeScale.body,
     fontWeight: FontWeight.w400,
     color: palette.textPrimary,
   );
 
-  TextStyle get inputPlaceholder => GoogleFonts.inter(
-    fontSize: 15,
+  TextStyle get inputPlaceholder => AppFonts.sans(
+    fontSize: AppTypeScale.body,
     fontWeight: FontWeight.w400,
     color: palette.textSecondary,
   );
 
-  TextStyle get linkText => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
+  TextStyle get linkText => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
     color: palette.link,
   );
 
-  TextStyle get buttonPrimary => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-    color: Colors.white,
-    letterSpacing: 0.8,
+  TextStyle get buttonPrimary => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
+    color: palette.onPrimary,
   );
 
-  TextStyle get buttonSecondary => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
+  TextStyle get buttonSecondary => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w600,
     color: palette.textPrimary,
-    letterSpacing: 0.8,
   );
 
-  TextStyle get footerLabel => GoogleFonts.inter(
-    fontSize: 14,
+  TextStyle get footerLabel => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w400,
     color: palette.textSecondary,
   );
 
-  TextStyle get adminButton => GoogleFonts.inter(
-    fontSize: 14,
+  TextStyle get adminButton => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
     fontWeight: FontWeight.w600,
     color: palette.brandTitle,
+  );
+
+  /// Corpo de texto padrão.
+  TextStyle get body => AppFonts.sans(
+    fontSize: AppTypeScale.bodySmall,
+    fontWeight: FontWeight.w400,
+    color: palette.textPrimary,
+    height: 1.5,
+  );
+
+  /// Metadados e legendas.
+  TextStyle get caption => AppFonts.sans(
+    fontSize: AppTypeScale.caption,
+    fontWeight: FontWeight.w500,
+    color: palette.textSecondary,
+    height: 1.4,
+  );
+
+  /// Dados que são código: ID do chamado, código da empresa, acesso remoto.
+  TextStyle get code => AppFonts.mono(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: palette.textLabel,
   );
 }
 
