@@ -321,6 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   PreferredSizeWidget _buildTopAppBar() {
     return AppBar(
+      automaticallyImplyLeading: false,
       title: const AppBrandTitle(),
       actions: [
         IconButton(

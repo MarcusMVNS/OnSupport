@@ -109,49 +109,38 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
     if (index == 0) {
       Navigator.popUntil(context, (route) => route.isFirst);
     } else if (index == 1) {
-      Navigator.pushReplacement(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 2 && widget.canAccessQueue) {
-      Navigator.pushReplacement(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: true,
-            queueMode: true,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: true,
+          queueMode: true,
         ),
       );
     } else if (index == 3) {
-      Navigator.push(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (context) => ProfileScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProfileScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 4 && widget.isAdmin) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CompanySettingsScreen()),
-      );
+      AppBottomNavBar.openTab(context, const CompanySettingsScreen());
     } else if (index == 5 && widget.canAccessQueue) {
-      Navigator.pushReplacement<void, void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => ProjectsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProjectsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     }

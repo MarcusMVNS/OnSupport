@@ -162,49 +162,38 @@ class _TicketsScreenState extends State<TicketsScreen> {
     if (index == 0) {
       Navigator.popUntil(context, (route) => route.isFirst);
     } else if (index == 1) {
-      Navigator.pushReplacement(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 2 && widget.canAccessQueue) {
-      Navigator.pushReplacement(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: true,
-            queueMode: true,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: true,
+          queueMode: true,
         ),
       );
     } else if (index == 3) {
-      Navigator.push(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (context) => ProfileScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProfileScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 4 && widget.isAdmin) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const CompanySettingsScreen()),
-      );
+      AppBottomNavBar.openTab(context, const CompanySettingsScreen());
     } else if (index == 5 && widget.canAccessQueue) {
-      Navigator.pushReplacement<void, void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => ProjectsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProjectsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     }
@@ -331,7 +320,11 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
   /// TopAppBar com logotipo e avatar de acesso rápido
   PreferredSizeWidget _buildTopAppBar() {
-    return AppBar(title: const AppBrandTitle());
+    // Destino da barra: sem seta de voltar, a troca é feita pela navegação.
+    return AppBar(
+      automaticallyImplyLeading: false,
+      title: const AppBrandTitle(),
+    );
   }
 
   /// Cabeçalho da tela: título, subtítulo e ação principal (desktop).

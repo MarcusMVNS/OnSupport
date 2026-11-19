@@ -275,42 +275,31 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
     if (index == 0) {
       Navigator.popUntil(context, (route) => route.isFirst);
     } else if (index == 1 || (index == 2 && widget.canAccessQueue)) {
-      Navigator.pushAndRemoveUntil(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-            queueMode: index == 2,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
+          queueMode: index == 2,
         ),
-        (route) => route.isFirst,
       );
     } else if (index == 3) {
-      Navigator.push(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute(
-          builder: (_) => ProfileScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProfileScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 4 && widget.isAdmin) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CompanySettingsScreen()),
-      );
+      AppBottomNavBar.openTab(context, const CompanySettingsScreen());
     } else if (index == 5 && widget.canAccessQueue) {
-      Navigator.pushAndRemoveUntil<void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => ProjectsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProjectsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
-        (route) => route.isFirst,
       );
     }
   }

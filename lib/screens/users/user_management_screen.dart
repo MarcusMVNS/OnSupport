@@ -339,31 +339,23 @@ class _UserManagementScreenState extends State<UserManagementScreen>
         } else if (index == 0) {
           Navigator.popUntil(context, (route) => route.isFirst);
         } else if (index == 1 || index == 2) {
-          Navigator.push(
+          AppBottomNavBar.openTab(
             context,
-            MaterialPageRoute(
-              builder: (_) => TicketsScreen(
-                isAdmin: true,
-                canAccessQueue: true,
-                queueMode: index == 2,
-              ),
+            TicketsScreen(
+              isAdmin: true,
+              canAccessQueue: true,
+              queueMode: index == 2,
             ),
           );
         } else if (index == 3) {
-          Navigator.push(
+          AppBottomNavBar.openTab(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const ProfileScreen(isAdmin: true, canAccessQueue: true),
-            ),
+            const ProfileScreen(isAdmin: true, canAccessQueue: true),
           );
         } else if (index == 5) {
-          Navigator.push(
+          AppBottomNavBar.openTab(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const ProjectsScreen(isAdmin: true, canAccessQueue: true),
-            ),
+            const ProjectsScreen(isAdmin: true, canAccessQueue: true),
           );
         }
       },

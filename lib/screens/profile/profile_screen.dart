@@ -469,39 +469,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (index == 0) {
       Navigator.popUntil(context, (route) => route.isFirst);
     } else if (index == 1) {
-      Navigator.push<void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     } else if (index == 2 && widget.canAccessQueue) {
-      Navigator.push<void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => TicketsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: true,
-            queueMode: true,
-          ),
+        TicketsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: true,
+          queueMode: true,
         ),
       );
     } else if (index == 4 && widget.isAdmin) {
-      Navigator.push<void>(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const CompanySettingsScreen()),
-      );
+      AppBottomNavBar.openTab(context, const CompanySettingsScreen());
     } else if (index == 5 && widget.canAccessQueue) {
-      Navigator.push<void>(
+      AppBottomNavBar.openTab(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => ProjectsScreen(
-            isAdmin: widget.isAdmin,
-            canAccessQueue: widget.canAccessQueue,
-          ),
+        ProjectsScreen(
+          isAdmin: widget.isAdmin,
+          canAccessQueue: widget.canAccessQueue,
         ),
       );
     }
@@ -563,7 +554,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      automaticallyImplyLeading: !widget.onboardingRequired,
+      // Destino da barra: sem seta de voltar, a troca é feita pela navegação.
+      automaticallyImplyLeading: false,
       title: Text(
         widget.onboardingRequired ? 'Complete seu cadastro' : 'Perfil',
       ),

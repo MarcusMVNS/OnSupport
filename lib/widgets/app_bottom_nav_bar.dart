@@ -38,6 +38,17 @@ class AppBottomNavBar extends StatelessWidget {
   static bool usesSideNavigation(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= AppSpacing.breakpointDesktop;
 
+  /// Abre um destino da barra sem empilhar telas.
+  ///
+  /// Mantém apenas a primeira rota (o Dashboard) por baixo: a troca entre
+  /// destinos é feita só pela barra, sem seta de voltar entre eles.
+  static Future<void> openTab(BuildContext context, Widget screen) {
+    return Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(builder: (_) => screen),
+      (route) => route.isFirst,
+    );
+  }
+
   /// Posiciona a barra lateral ao lado de [body] em telas largas.
   static Widget frame(
     BuildContext context,
