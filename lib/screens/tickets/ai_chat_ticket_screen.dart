@@ -975,30 +975,34 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: _messageController,
-              enabled: inputEnabled,
-              maxLength: 4000,
-              buildCounter: (
-                context, {
-                required currentLength,
-                required isFocused,
-                required maxLength,
-              }) => null,
-              onSubmitted: inputEnabled ? (_) => _handleSendMessage() : null,
-              style: context.appTextStyles.inputText,
-              decoration: InputDecoration(
-                hintText: _flowFinished
-                    ? 'Triagem concluída'
-                    : _triageId != null
-                    ? 'Informe se uma das soluções funcionou'
-                    : 'Descreva o problema de TI…',
-                hintStyle: context.appTextStyles.inputPlaceholder,
-                filled: true,
-                fillColor: context.appPalette.inputBackground,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 12.0,
+            child: Semantics(
+              label: 'Descreva o problema de TI',
+              textField: true,
+              child: TextField(
+                controller: _messageController,
+                enabled: inputEnabled,
+                maxLength: 4000,
+                buildCounter: (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  required maxLength,
+                }) => null,
+                onSubmitted: inputEnabled ? (_) => _handleSendMessage() : null,
+                style: context.appTextStyles.inputText,
+                decoration: InputDecoration(
+                  hintText: _flowFinished
+                      ? 'Triagem concluída'
+                      : _triageId != null
+                      ? 'Informe se uma das soluções funcionou'
+                      : 'Descreva o problema de TI…',
+                  hintStyle: context.appTextStyles.inputPlaceholder,
+                  filled: true,
+                  fillColor: context.appPalette.inputBackground,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 12.0,
+                  ),
                 ),
               ),
             ),

@@ -438,20 +438,24 @@ class _UserManagementScreenState extends State<UserManagementScreen>
   }
 
   Widget _buildSearchBar() {
-    return TextField(
-      controller: _searchController,
-      onChanged: (_) => setState(() {}),
-      style: context.appTextStyles.inputText,
-      decoration: InputDecoration(
-        hintText: 'Buscar por nome ou e-mail…',
-        hintStyle: context.appTextStyles.inputPlaceholder,
-        prefixIcon: Icon(
-          Icons.search_rounded,
-          color: context.appPalette.textSecondary,
+    return Semantics(
+      label: 'Buscar usuários por nome ou e-mail',
+      textField: true,
+      child: TextField(
+        controller: _searchController,
+        onChanged: (_) => setState(() {}),
+        style: context.appTextStyles.inputText,
+        decoration: InputDecoration(
+          hintText: 'Buscar por nome ou e-mail…',
+          hintStyle: context.appTextStyles.inputPlaceholder,
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: context.appPalette.textSecondary,
+          ),
+          filled: true,
+          fillColor: context.appPalette.cardBackground,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        filled: true,
-        fillColor: context.appPalette.cardBackground,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

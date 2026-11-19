@@ -99,10 +99,14 @@ class AppToneBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No tema claro, o texto de 12px sobre o fundo tingido não atingia 4,5:1;
+    // escurecer 15% mantém a cor reconhecível e passa de 5,2:1.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final ink = light ? Color.lerp(color, Colors.black, 0.15)! : color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: light ? 0.10 : 0.12),
         borderRadius: AppSpacing.borderRadiusControl,
         border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
@@ -113,11 +117,11 @@ class AppToneBadge extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
           ] else if (icon != null) ...[
-            Icon(icon, size: 13, color: color),
+            Icon(icon, size: 13, color: ink),
             const SizedBox(width: 5),
           ],
           Flexible(
@@ -127,7 +131,7 @@ class AppToneBadge extends StatelessWidget {
               style: AppFonts.sans(
                 fontSize: AppTypeScale.caption,
                 fontWeight: FontWeight.w600,
-                color: color,
+                color: ink,
                 height: 1.3,
               ),
             ),

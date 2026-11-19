@@ -1612,22 +1612,26 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: TextField(
-              controller: _messageController,
-              enabled: !isSubmitting,
-              minLines: 1,
-              maxLines: 5,
-              maxLength: 4000,
-              style: context.appTextStyles.inputText,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                counterText: '',
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                hintText: _isRequester
-                    ? 'Escreva para a equipe técnica…'
-                    : 'Escreva para o requerente…',
+            child: Semantics(
+              label: 'Mensagem do chamado',
+              textField: true,
+              child: TextField(
+                controller: _messageController,
+                enabled: !isSubmitting,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 4000,
+                style: context.appTextStyles.inputText,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  hintText: _isRequester
+                      ? 'Escreva para a equipe técnica…'
+                      : 'Escreva para o requerente…',
+                ),
               ),
             ),
           ),

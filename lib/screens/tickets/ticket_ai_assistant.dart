@@ -94,18 +94,22 @@ class _TicketAiAssistantState extends State<TicketAiAssistant> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: TextField(
-                  controller: _controller,
-                  enabled: _pendingQuestion == null,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 2000,
-                  textInputAction: TextInputAction.newline,
-                  decoration: const InputDecoration(
-                    hintText: 'Ex.: Já reiniciei o serviço e o erro 809 continua. O usuário está em home office.',
-                    counterText: '',
+                child: Semantics(
+                  label: 'Pergunta para o assistente de IA',
+                  textField: true,
+                  child: TextField(
+                    controller: _controller,
+                    enabled: _pendingQuestion == null,
+                    minLines: 1,
+                    maxLines: 5,
+                    maxLength: 2000,
+                    textInputAction: TextInputAction.newline,
+                    decoration: const InputDecoration(
+                      hintText: 'Ex.: Já reiniciei o serviço e o erro 809 continua. O usuário está em home office.',
+                      counterText: '',
+                    ),
+                    onChanged: (_) => setState(() {}),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
               ),
               const SizedBox(width: 8),
