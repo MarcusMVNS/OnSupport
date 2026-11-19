@@ -55,9 +55,8 @@ class AppTheme {
       canvasColor: p.surface,
       extensions: <ThemeExtension<dynamic>>[p],
     );
-    final textTheme = AppFonts.sansTextTheme(
-      base.textTheme,
-    ).apply(bodyColor: p.textPrimary, displayColor: p.textPrimary);
+    final textTheme = AppFonts.sansTextTheme(base.textTheme)
+        .apply(bodyColor: p.textPrimary, displayColor: p.textPrimary);
 
     TextStyle sans(double size, FontWeight weight, Color color) =>
         AppFonts.sans(fontSize: size, fontWeight: weight, color: color);
@@ -206,7 +205,11 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 16,
-        titleTextStyle: sans(AppTypeScale.titleSmall, FontWeight.w700, p.textPrimary),
+        titleTextStyle: sans(
+          AppTypeScale.titleSmall,
+          FontWeight.w700,
+          p.textPrimary,
+        ),
         iconTheme: IconThemeData(color: p.textPrimary, size: 22),
         actionsIconTheme: IconThemeData(color: p.textSecondary, size: 22),
         shape: Border(bottom: BorderSide(color: p.cardBorder)),
@@ -220,7 +223,11 @@ class AppTheme {
           side: BorderSide(color: p.cardBorder),
         ),
       ),
-      dividerTheme: DividerThemeData(color: p.cardBorder, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: p.cardBorder,
+        thickness: 1,
+        space: 1,
+      ),
       filledButtonTheme: FilledButtonThemeData(style: solidStyle),
       elevatedButtonTheme: ElevatedButtonThemeData(style: solidStyle),
       outlinedButtonTheme: OutlinedButtonThemeData(style: outlineStyle),
@@ -249,7 +256,9 @@ class AppTheme {
         focusElevation: 2,
         hoverElevation: 3,
         highlightElevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: AppSpacing.borderRadiusCard),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderRadiusCard,
+        ),
         extendedTextStyle: buttonText,
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -267,7 +276,11 @@ class AppTheme {
           FontWeight.w600,
           p.textLabel,
         ),
-        helperStyle: sans(AppTypeScale.caption, FontWeight.w400, p.textSecondary),
+        helperStyle: sans(
+          AppTypeScale.caption,
+          FontWeight.w400,
+          p.textSecondary,
+        ),
         errorStyle: sans(AppTypeScale.caption, FontWeight.w500, p.error),
         prefixIconColor: p.textSecondary,
         suffixIconColor: p.textSecondary,
@@ -323,9 +336,8 @@ class AppTheme {
               : p.inputBorder,
         ),
         thumbColor: states(
-          (s) => s.contains(WidgetState.selected)
-              ? p.onPrimary
-              : p.textSecondary,
+          (s) =>
+              s.contains(WidgetState.selected) ? p.onPrimary : p.textSecondary,
         ),
       ),
       tooltipTheme: TooltipThemeData(

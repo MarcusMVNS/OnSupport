@@ -104,7 +104,11 @@ class _ButtonContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(this.label, overflow: TextOverflow.ellipsis, maxLines: 1);
+    final label = Text(
+      this.label,
+      overflow: TextOverflow.ellipsis,
+      maxLines: 1,
+    );
     if (icon == null) return label;
     final text = Flexible(child: label);
     final glyph = Icon(icon, size: 18);

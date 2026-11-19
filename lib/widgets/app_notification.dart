@@ -138,7 +138,9 @@ class _NotificationCardState extends State<_NotificationCard> {
     return TweenAnimationBuilder<double>(
       key: AppNotification.notificationKey,
       tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
-      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.translate(
         offset: Offset(28 * (1 - value), 0),

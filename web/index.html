@@ -30,6 +30,17 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171C23">
+  <style>
+    /* Fundo da casca enquanto o Flutter carrega: igual ao tema do app. */
+    html, body { margin: 0; background: #F6F7F9; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #12161C; }
+    }
+  </style>
+
   <title>OnSupport</title>
   <link rel="manifest" href="manifest.json">
 </head>

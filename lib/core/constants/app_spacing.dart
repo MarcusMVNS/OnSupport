@@ -27,16 +27,22 @@ class AppSpacing {
   static const double radiusXl = radiusLayer;
   static const double radiusFull = 999.0;
 
-  static final BorderRadius borderRadiusControl =
-      BorderRadius.circular(radiusControl);
-  static final BorderRadius borderRadiusCard = BorderRadius.circular(radiusCard);
-  static final BorderRadius borderRadiusLayer =
-      BorderRadius.circular(radiusLayer);
+  static final BorderRadius borderRadiusControl = BorderRadius.circular(
+    radiusControl,
+  );
+  static final BorderRadius borderRadiusCard = BorderRadius.circular(
+    radiusCard,
+  );
+  static final BorderRadius borderRadiusLayer = BorderRadius.circular(
+    radiusLayer,
+  );
 
   static final BorderRadius borderRadiusDefault = borderRadiusControl;
   static final BorderRadius borderRadiusLg = borderRadiusCard;
   static final BorderRadius borderRadiusXl = borderRadiusLayer;
-  static final BorderRadius borderRadiusFull = BorderRadius.circular(radiusFull);
+  static final BorderRadius borderRadiusFull = BorderRadius.circular(
+    radiusFull,
+  );
 
   // Pontos de quebra
   static const double breakpointTablet = 768.0;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import 'app_colors.dart';
 import '../theme/app_palette.dart';
 
@@ -17,6 +18,32 @@ class AppFonts {
 
   static TextTheme sansTextTheme([TextTheme? base]) =>
       GoogleFonts.hankenGroteskTextTheme(base);
+
+  /// Carrega as fontes antes da primeira pintura.
+  ///
+  /// Sem isso, a primeira tela é medida com a fonte substituta e alguns
+  /// componentes (como chips) guardam a largura errada. O limite de tempo
+  /// garante que o app abre mesmo sem rede.
+  static Future<void> preload({
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    for (final weight in const [
+      FontWeight.w400,
+      FontWeight.w500,
+      FontWeight.w600,
+      FontWeight.w700,
+      FontWeight.w800,
+    ]) {
+      sans(fontWeight: weight);
+    }
+    mono(fontWeight: FontWeight.w500);
+    mono(fontWeight: FontWeight.w700);
+    try {
+      await GoogleFonts.pendingFonts().timeout(timeout);
+    } catch (_) {
+      // Segue com a fonte substituta; o texto é refeito quando carregar.
+    }
+  }
 }
 
 /// Escala tipográfica única (px): 12 · 14 · 16 · 18 · 20 · 24 · 28 · 32.
@@ -222,6 +249,5 @@ class ResolvedAppTextStyles {
 }
 
 extension AppTextStylesBuildContext on BuildContext {
-  ResolvedAppTextStyles get appTextStyles =>
-      ResolvedAppTextStyles(appPalette);
+  ResolvedAppTextStyles get appTextStyles => ResolvedAppTextStyles(appPalette);
 }

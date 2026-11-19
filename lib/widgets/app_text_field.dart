@@ -95,7 +95,11 @@ class AppTextField extends StatelessWidget {
             children: [
               if (labelIcon != null) ...[
                 ExcludeSemantics(
-                  child: Icon(labelIcon, size: 16, color: palette.textSecondary),
+                  child: Icon(
+                    labelIcon,
+                    size: 16,
+                    color: palette.textSecondary,
+                  ),
                 ),
                 const SizedBox(width: 6),
               ],
