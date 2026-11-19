@@ -47,8 +47,8 @@ void main() {
       await tester.enterText(fields.at(1), 'maria@empresa.com');
       await tester.enterText(fields.at(2), 'senha-segura');
       await tester.enterText(fields.at(3), 'ORG-TEST');
-      await tester.ensureVisible(find.text('CRIAR CONTA'));
-      await tester.tap(find.text('CRIAR CONTA'));
+      await tester.ensureVisible(find.text('Criar conta'));
+      await tester.tap(find.text('Criar conta'));
       await tester.pump();
       expect(
         find.text('Leia e aceite os Termos de Uso para continuar.'),
@@ -60,8 +60,8 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(const MaterialApp(home: RegisterCompanyScreen()));
-      await tester.ensureVisible(find.text('CRIAR ORGANIZAÇÃO'));
-      await tester.tap(find.text('CRIAR ORGANIZAÇÃO'));
+      await tester.ensureVisible(find.text('Criar organização'));
+      await tester.tap(find.text('Criar organização'));
       await tester.pump();
       expect(
         find.text('Leia e aceite os Termos de Uso para continuar.'),
@@ -79,7 +79,7 @@ void main() {
       expect(find.byType(TermsOfUseScreen), findsOneWidget);
       expect(find.text(TermsOfUse.sections.first.title), findsOneWidget);
 
-      await tester.tap(find.text('LI E CONCORDO'));
+      await tester.tap(find.text('Li e concordo'));
       await tester.pumpAndSettle();
       expect(find.byType(TermsOfUseScreen), findsNothing);
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
@@ -102,7 +102,7 @@ void main() {
     testWidgets('valida o e-mail antes de enviar o código', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: ForgotPasswordScreen()));
       await tester.enterText(find.byType(TextField), 'email-invalido');
-      await tester.tap(find.text('ENVIAR CÓDIGO'));
+      await tester.tap(find.text('Enviar código'));
       await tester.pump();
       expect(find.text('Informe um e-mail válido.'), findsOneWidget);
     });
@@ -112,13 +112,13 @@ void main() {
     ) async {
       await tester.pumpWidget(const MaterialApp(home: ForgotPasswordScreen()));
       await tester.enterText(find.byType(TextField), 'ana@empresa.com');
-      await tester.tap(find.text('ENVIAR CÓDIGO'));
+      await tester.tap(find.text('Enviar código'));
       await tester.pump();
       expect(
         find.text('Configure o Supabase para acessar o sistema.'),
         findsOneWidget,
       );
-      expect(find.text('REDEFINIR SENHA'), findsNothing);
+      expect(find.text('Redefinir senha'), findsNothing);
     });
   });
 }

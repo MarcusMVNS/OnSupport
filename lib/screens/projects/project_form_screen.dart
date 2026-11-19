@@ -155,7 +155,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen>
       initialDate: current ?? (start ? now : (_startDate ?? now)),
       firstDate: DateTime(2000),
       lastDate: DateTime(2200),
-      helpText: start ? 'DATA DE INÍCIO' : 'DATA DE FIM',
+      helpText: start ? 'Data de início' : 'Data de fim',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -213,7 +213,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen>
               : _readOnly
               ? 'Consultar projeto'
               : 'Editar projeto',
-          style: context.appTextStyles.screenTitle.copyWith(fontSize: 19),
+          style: context.appTextStyles.screenTitle.copyWith(fontSize: 20),
         ),
       ),
       body: SafeArea(
@@ -421,10 +421,10 @@ class _ProjectFormScreenState extends State<ProjectFormScreen>
                 : const Icon(Icons.save_outlined),
             label: Text(
               isSubmitting
-                  ? 'SALVANDO...'
+                  ? 'Salvando…'
                   : widget.project == null
-                  ? 'CRIAR PROJETO'
-                  : 'SALVAR ALTERAÇÕES',
+                  ? 'Criar projeto'
+                  : 'Salvar alterações',
             ),
           ),
         ],
@@ -507,7 +507,7 @@ class _ProjectSection extends StatelessWidget {
                   title,
                   style: context.appTextStyles.inputText.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: 17,
+                    fontSize: 18,
                   ),
                 ),
               ),
@@ -616,7 +616,7 @@ class _DateField extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(6),
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
@@ -646,7 +646,7 @@ class _InlineError extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: context.appPalette.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: context.appPalette.error.withValues(alpha: 0.4),
         ),

@@ -120,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen>
               ),
               decoration: BoxDecoration(
                 color: palette.cardBackground,
-                borderRadius: BorderRadius.circular(16.0),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: palette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
@@ -256,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                   // Botão: ENTRAR
                   AppPrimaryButton(
-                    label: isSubmitting ? 'ENTRANDO...' : 'ENTRAR',
+                    label: isSubmitting ? 'Entrando…' : 'Entrar',
                     icon: Icons.login_rounded,
                     onPressed: isSubmitting ? null : _signIn,
                   ),
@@ -264,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                   // Botão: CRIAR CONTA
                   AppSecondaryButton(
-                    label: 'CRIAR CONTA',
+                    label: 'Criar conta',
                     icon: Icons.person_add_alt_outlined,
                     onPressed: () {
                       Navigator.push(

@@ -240,7 +240,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('CANCELAR'),
+                          child: const Text('Cancelar'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -256,7 +256,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                                       .where(selected.contains)
                                       .toList(growable: false),
                                 ),
-                          child: const Text('SALVAR ÁREAS'),
+                          child: const Text('Salvar áreas'),
                         ),
                       ),
                     ],
@@ -436,11 +436,10 @@ class _UserManagementScreenState extends State<UserManagementScreen>
             style: context.appTextStyles.brandLogo.copyWith(fontSize: 18),
           ),
           Text(
-            'CENTRO DE COMANDO',
+            'Centro de comando',
             style: TextStyle(
-              fontSize: 9,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.6,
               color: context.appPalette.brandTitle.withValues(alpha: 0.7),
             ),
           ),
@@ -470,7 +469,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
         ),
         filled: true,
         fillColor: context.appPalette.cardBackground,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
@@ -512,7 +511,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -520,7 +519,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
           Text(message, style: context.appTextStyles.screenSubtitle),
           if (retry != null) ...[
             const SizedBox(height: 10),
-            TextButton(onPressed: retry, child: const Text('TENTAR NOVAMENTE')),
+            TextButton(onPressed: retry, child: const Text('Tentar novamente')),
           ],
         ],
       ),
@@ -546,7 +545,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
       color: context.appPalette.cardBackground,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(
           color: pending
               ? context.appPalette.error
@@ -658,13 +657,13 @@ class _UserManagementScreenState extends State<UserManagementScreen>
                             role: role,
                             supportAreas: supportAreas,
                           ),
-                    child: const Text('RECUSAR'),
+                    child: const Text('Recusar'),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: isSubmitting ? null : () => _approve(member),
                     icon: Icon(Icons.check_rounded, size: 18),
-                    label: const Text('APROVAR'),
+                    label: const Text('Aprovar'),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
@@ -693,7 +692,7 @@ class _UserManagementScreenState extends State<UserManagementScreen>
         text.toUpperCase(),
         style: TextStyle(
           color: color,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
       ),

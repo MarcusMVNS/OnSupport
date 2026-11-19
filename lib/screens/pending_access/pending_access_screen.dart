@@ -83,7 +83,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
               ),
               decoration: BoxDecoration(
                 color: palette.cardBackground,
-                borderRadius: BorderRadius.circular(16.0),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: palette.cardBorder, width: 1.0),
                 boxShadow: const [
                   BoxShadow(
@@ -111,7 +111,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                       height: 72,
                       decoration: BoxDecoration(
                         color: palette.surfaceContainer,
-                        borderRadius: BorderRadius.circular(14.0),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Center(
                         child: Icon(
@@ -127,7 +127,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                   // Título: Acesso Pendente
                   Text(
                     'Acesso Pendente',
-                    style: textStyles.screenTitle.copyWith(fontSize: 22),
+                    style: textStyles.screenTitle.copyWith(fontSize: 24),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -154,12 +154,10 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: palette.primary,
-                          borderRadius: BorderRadius.circular(6.0),
+                          borderRadius: BorderRadius.circular(6),
                           boxShadow: [
                             BoxShadow(
-                              color: palette.primary.withValues(
-                                alpha: 0.25,
-                              ),
+                              color: palette.primary.withValues(alpha: 0.25),
                               blurRadius: 12,
                               offset: const Offset(0, 2),
                             ),
@@ -189,8 +187,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                             Text(
                               'Verificar Status',
                               style: textStyles.buttonPrimary.copyWith(
-                                letterSpacing: 0.2,
-                                fontSize: 13.5,
+                                fontSize: 14,
                               ),
                             ),
                           ],
@@ -236,8 +233,7 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                             Text(
                               'Voltar para Login',
                               style: textStyles.buttonSecondary.copyWith(
-                                letterSpacing: 0.2,
-                                fontSize: 13.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -262,11 +258,10 @@ class _PendingAccessScreenState extends State<PendingAccessScreen>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'SISTEMA BLOQUEADO',
+                        'Sistema bloqueado',
                         style: textStyles.fieldLabel.copyWith(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: 1.4,
                           color: palette.textSecondary,
                         ),
                       ),

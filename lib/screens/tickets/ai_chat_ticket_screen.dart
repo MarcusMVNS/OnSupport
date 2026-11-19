@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/onsupport_repository.dart';
@@ -361,13 +360,13 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                       }
                     },
                     icon: const Icon(Icons.attach_file_rounded, size: 18),
-                    label: const Text('ADICIONAR IMAGENS OU ARQUIVOS'),
+                    label: const Text('Adicionar imagens ou arquivos'),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Até 5 arquivos de 5 MB cada: JPEG, PNG, WebP, PDF ou TXT.',
                     style: context.appTextStyles.screenSubtitle.copyWith(
-                      fontSize: 11,
+                      fontSize: 12,
                     ),
                   ),
                   if (attachments.isNotEmpty) ...[
@@ -382,7 +381,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: context.appPalette.surfaceContainer,
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: context.appPalette.cardBorder,
                           ),
@@ -444,7 +443,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('CANCELAR'),
+              child: const Text('Cancelar'),
             ),
             ElevatedButton.icon(
               onPressed: () {
@@ -464,7 +463,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 );
               },
               icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text('ENVIAR PARA A FILA'),
+              label: const Text('Enviar para a fila'),
             ),
           ],
         ),
@@ -506,7 +505,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: context.appPalette.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(20.0),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: context.appPalette.cardBorder,
                       width: 1.0,
@@ -520,7 +519,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20.0),
+                    borderRadius: BorderRadius.circular(16),
                     child: Column(
                       children: [
                         // 1. Header do Chatbot
@@ -544,7 +543,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: context.appPalette.surfaceContainer,
-                                    borderRadius: BorderRadius.circular(12.0),
+                                    borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color: context.appPalette.cardBorder,
                                       width: 1.0,
@@ -552,8 +551,8 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                                   ),
                                   child: Text(
                                     'Hoje, 14:32',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
+                                    style: AppFonts.sans(
+                                      fontSize: 12,
                                       color: context.appPalette.textSecondary,
                                     ),
                                   ),
@@ -623,7 +622,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
           ),
         ],
       ),
@@ -675,20 +674,19 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 children: [
                   Text(
                     'OnSupport AI Assistant',
-                    style: GoogleFonts.sora(
-                      fontSize: 15,
+                    style: AppFonts.sans(
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: context.appPalette.brandTitle,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'ATIVO',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
+                    'Ativo',
+                    style: AppFonts.sans(
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: context.appPalette.success,
-                      letterSpacing: 1.2,
                     ),
                   ),
                 ],
@@ -747,7 +745,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
               ),
               child: Text(
                 text,
-                style: GoogleFonts.inter(
+                style: AppFonts.sans(
                   fontSize: 14,
                   height: 1.4,
                   color: context.appPalette.textPrimary,
@@ -812,7 +810,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                 children: [
                   Text(
                     text,
-                    style: GoogleFonts.inter(
+                    style: AppFonts.sans(
                       fontSize: 14,
                       height: 1.4,
                       color: context.appPalette.textPrimary,
@@ -834,7 +832,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
 
                     Text(
                       'Alguma dessas ações resolveu o problema?',
-                      style: GoogleFonts.inter(
+                      style: AppFonts.sans(
                         fontSize: 13,
                         fontStyle: FontStyle.italic,
                         color: context.appPalette.textSecondary,
@@ -859,7 +857,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                               vertical: 12.0,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8.0),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                             elevation: 4,
                             shadowColor: const Color(0x660066FF),
@@ -874,7 +872,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 'Deu certo',
-                                style: GoogleFonts.inter(
+                                style: AppFonts.sans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -899,7 +897,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                               vertical: 12.0,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8.0),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           child: Row(
@@ -913,7 +911,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 'Não deu certo',
-                                style: GoogleFonts.inter(
+                                style: AppFonts.sans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -957,7 +955,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(10.0),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Row(
@@ -973,7 +971,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
             child: Center(
               child: Text(
                 '${index + 1}',
-                style: GoogleFonts.inter(
+                style: AppFonts.sans(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: context.appPalette.brandTitle,
@@ -985,7 +983,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
           Expanded(
             child: Text(
               solution,
-              style: GoogleFonts.inter(
+              style: AppFonts.sans(
                 fontSize: 13,
                 height: 1.35,
                 color: context.appPalette.textLabel,
@@ -1010,7 +1008,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
           const SizedBox(width: 12),
           Text(
             'Analisando o problema...',
-            style: GoogleFonts.inter(
+            style: AppFonts.sans(
               fontSize: 13,
               color: context.appPalette.textSecondary,
             ),
@@ -1064,11 +1062,11 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
                   vertical: 12.0,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(color: context.appPalette.inputBorder),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
                     color: context.appPalette.inputBorderFocused,
                   ),
@@ -1083,7 +1081,7 @@ class _AiChatTicketScreenState extends State<AiChatTicketScreen> {
               backgroundColor: context.appPalette.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10.0),
+                borderRadius: BorderRadius.circular(10),
               ),
               padding: const EdgeInsets.all(12.0),
             ),

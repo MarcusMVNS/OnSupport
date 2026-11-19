@@ -28,7 +28,7 @@ void main() {
 
   testWidgets('Login vazio não permite entrar', (tester) async {
     await tester.pumpWidget(const OnSupportApp());
-    await tester.tap(find.text('ENTRAR'));
+    await tester.tap(find.text('Entrar'));
     await tester.pump();
     expect(
       find.text('Preencha código da empresa, e-mail e senha.'),
@@ -52,8 +52,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'ORG-TEST');
     await tester.enterText(find.byType(TextField).at(1), 'admin@example.com');
     await tester.enterText(find.byType(TextField).at(2), 'test-password');
-    await tester.ensureVisible(find.text('ENTRAR'));
-    await tester.tap(find.text('ENTRAR'));
+    await tester.ensureVisible(find.text('Entrar'));
+    await tester.tap(find.text('Entrar'));
     await tester.pump();
     expect(
       find.text('Configure o Supabase para acessar o sistema.'),
@@ -65,7 +65,7 @@ void main() {
   testWidgets('Smoke test da tela de Login', (WidgetTester tester) async {
     await tester.pumpWidget(const OnSupportApp());
     expect(find.text('Acesso ao Sistema'), findsOneWidget);
-    expect(find.text('ENTRAR'), findsOneWidget);
+    expect(find.text('Entrar'), findsOneWidget);
   });
 
   testWidgets('Smoke test da tela de Cadastro de Usuário', (
@@ -76,7 +76,7 @@ void main() {
       find.text('Registro de Acesso ao Centro de Comando'),
       findsOneWidget,
     );
-    expect(find.text('CRIAR CONTA'), findsOneWidget);
+    expect(find.text('Criar conta'), findsOneWidget);
     expect(find.text('Requerente'), findsOneWidget);
     expect(find.text('Técnico'), findsOneWidget);
     expect(find.text('Super-admin'), findsNothing);
@@ -87,9 +87,9 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: RegisterCompanyScreen()));
     expect(find.text('Cadastro de Empresa'), findsOneWidget);
-    expect(find.text('DADOS DA ORGANIZAÇÃO'), findsOneWidget);
-    expect(find.text('DADOS DO SUPER-ADMIN'), findsOneWidget);
-    expect(find.text('CRIAR ORGANIZAÇÃO'), findsOneWidget);
+    expect(find.text('Dados da organização'), findsOneWidget);
+    expect(find.text('Dados do super-admin'), findsOneWidget);
+    expect(find.text('Criar organização'), findsOneWidget);
     expect(find.textContaining('conta organizacional'), findsOneWidget);
   });
 
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: PendingAccessScreen()));
     expect(find.text('Acesso Pendente'), findsOneWidget);
     expect(find.text('Verificar Status'), findsOneWidget);
-    expect(find.text('SISTEMA BLOQUEADO'), findsOneWidget);
+    expect(find.text('Sistema bloqueado'), findsOneWidget);
   });
 
   testWidgets('Empresa não exibe dados fictícios sem configuração', (
@@ -243,8 +243,8 @@ void main() {
 
     expect(find.text('Consultar projeto'), findsOneWidget);
     expect(find.text('Implantação do ERP'), findsOneWidget);
-    expect(find.text('SALVAR ALTERAÇÕES'), findsNothing);
-    expect(find.text('CRIAR PROJETO'), findsNothing);
+    expect(find.text('Salvar alterações'), findsNothing);
+    expect(find.text('Criar projeto'), findsNothing);
   });
 
   testWidgets('Acompanhamento identifica o projeto sem dados simulados', (
@@ -296,18 +296,18 @@ void main() {
       MaterialApp(home: ProjectKanbanScreen(project: project)),
     );
 
-    await tester.tap(find.text('NOVA TAREFA'));
+    await tester.tap(find.text('Nova tarefa'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).first,
       'Configurar ambiente',
     );
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'CRIAR TAREFA'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Criar tarefa'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Nova tarefa'), findsNothing);
+    expect(find.widgetWithText(AlertDialog, 'Nova tarefa'), findsNothing);
   });
 
   testWidgets('Projeto encerrado mantém Kanban somente para consulta', (
@@ -334,8 +334,8 @@ void main() {
     );
 
     expect(find.text('Encerrado'), findsOneWidget);
-    expect(find.text('NOVA TAREFA'), findsNothing);
-    expect(find.text('ENCERRAR PROJETO'), findsNothing);
+    expect(find.text('Nova tarefa'), findsNothing);
+    expect(find.text('Encerrar projeto'), findsNothing);
   });
 
   testWidgets('Notificação aparece no canto inferior direito', (tester) async {

@@ -1,8 +1,9 @@
+import '../../core/constants/app_text_styles.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/backend_config.dart';
@@ -566,9 +567,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       automaticallyImplyLeading: !widget.onboardingRequired,
       title: Text(
         widget.onboardingRequired ? 'Complete seu cadastro' : 'Perfil',
-        style: GoogleFonts.sora(
+        style: AppFonts.sans(
           color: palette.brandTitle,
-          fontSize: 21,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -830,8 +831,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ? 'Seu perfil'
                     : _nameController.text.trim(),
                 textAlign: narrow ? TextAlign.center : TextAlign.start,
-                style: GoogleFonts.sora(
-                  fontSize: 22,
+                style: AppFonts.sans(
+                  fontSize: 24,
                   fontWeight: FontWeight.w700,
                   color: palette.textPrimary,
                 ),
@@ -962,7 +963,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _avatarFallback(AppPalette palette) => Center(
     child: Text(
       _initials,
-      style: GoogleFonts.sora(
+      style: AppFonts.sans(
         color: palette.brandTitle,
         fontSize: 32,
         fontWeight: FontWeight.w700,
@@ -1104,12 +1105,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            'APARÊNCIA',
+            'Aparência',
             style: TextStyle(
               color: palette.textLabel,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 8),
@@ -1373,7 +1373,7 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: palette.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: palette.primary.withValues(alpha: 0.35)),
       ),
       child: Row(

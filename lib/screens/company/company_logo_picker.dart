@@ -18,9 +18,9 @@ const _logoTypes = XTypeGroup(
 
 /// Abre o seletor nativo e confere a assinatura binária do arquivo.
 Future<CompanyLogoSelection?> pickCompanyLogo() async {
-  final file = await openFile(acceptedTypeGroups: const <XTypeGroup>[
-    _logoTypes,
-  ]);
+  final file = await openFile(
+    acceptedTypeGroups: const <XTypeGroup>[_logoTypes],
+  );
   if (file == null) return null;
 
   final length = await file.length();

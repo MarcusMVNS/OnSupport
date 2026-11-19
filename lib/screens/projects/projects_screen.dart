@@ -213,7 +213,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           FilledButton.icon(
             onPressed: () => _openProjectForm(),
             icon: const Icon(Icons.add_rounded, size: 19),
-            label: const Text('NOVO PROJETO'),
+            label: const Text('Novo projeto'),
           ),
         ],
       ],
@@ -300,7 +300,7 @@ class _ProjectCard extends StatelessWidget {
                     height: 42,
                     decoration: BoxDecoration(
                       color: palette.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       Icons.folder_copy_rounded,
@@ -404,7 +404,7 @@ class _ProjectMeta extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

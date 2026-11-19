@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/backend_config.dart';
@@ -343,7 +342,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
           ),
         ],
       ),
@@ -385,7 +384,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Text(
               'Olá, $firstName!',
-              style: GoogleFonts.sora(
+              style: AppFonts.sans(
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.textPrimary,
@@ -496,12 +495,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Row(
@@ -511,7 +510,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               height: 44,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: color),
             ),
@@ -523,7 +522,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text(
                     title,
                     style: context.appTextStyles.screenTitle.copyWith(
-                      fontSize: 15,
+                      fontSize: 16,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -573,13 +572,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : null);
     return InkWell(
       onTap: destination == null ? null : () => _openMetric(destination, key),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 138,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: context.appPalette.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: context.appPalette.cardBorder),
         ),
         child: Column(
@@ -600,9 +599,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             Text(
               '${metric['valor'] ?? 0}',
-              style: GoogleFonts.sora(
+              style: AppFonts.sans(
                 color: color,
-                fontSize: 31,
+                fontSize: 32,
                 fontWeight: FontWeight.w700,
                 height: 1,
               ),
@@ -664,7 +663,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -740,7 +739,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -758,13 +757,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Text(
                   'Atividade recente',
                   style: context.appTextStyles.screenTitle.copyWith(
-                    fontSize: 17,
+                    fontSize: 18,
                   ),
                 ),
               ),
               TextButton(
                 onPressed: () => _openTickets(queueMode: _canAccessQueue),
-                child: const Text('VER TODOS'),
+                child: const Text('Ver todos'),
               ),
             ],
           ),
@@ -844,9 +843,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 5),
                 Text(
                   _relativeDate(ticket['ultima_atividade_em']),
-                  style: GoogleFonts.inter(
+                  style: AppFonts.sans(
                     color: context.appPalette.textSecondary,
-                    fontSize: 10,
+                    fontSize: 12,
                   ),
                 ),
               ],
@@ -868,9 +867,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       child: Text(
         _statusLabel(status),
-        style: GoogleFonts.inter(
+        style: AppFonts.sans(
           color: color,
-          fontSize: 9,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -903,7 +902,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 10),
             TextButton(
               onPressed: _loadDashboard,
-              child: const Text('TENTAR NOVAMENTE'),
+              child: const Text('Tentar novamente'),
             ),
           ],
         ],
@@ -937,7 +936,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           TextButton(
             onPressed: _loading ? null : _loadDashboard,
-            child: const Text('REPETIR'),
+            child: const Text('Repetir'),
           ),
         ],
       ),

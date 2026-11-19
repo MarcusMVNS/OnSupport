@@ -214,7 +214,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     ),
     const SizedBox(height: 20),
     AppPrimaryButton(
-      label: isSubmitting ? 'ENVIANDO...' : 'ENVIAR CÓDIGO',
+      label: isSubmitting ? 'Enviando…' : 'Enviar código',
       icon: Icons.send_rounded,
       onPressed: isSubmitting ? null : _sendCode,
     ),
@@ -257,7 +257,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       ),
       const SizedBox(height: 20),
       AppPrimaryButton(
-        label: isSubmitting ? 'SALVANDO...' : 'REDEFINIR SENHA',
+        label: isSubmitting ? 'Salvando…' : 'Redefinir senha',
         icon: Icons.check_rounded,
         onPressed: isSubmitting ? null : _resetPassword,
       ),

@@ -342,7 +342,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('CANCELAR'),
+            child: const Text('Cancelar'),
           ),
           ElevatedButton(
             onPressed: () {
@@ -484,7 +484,6 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                           color: context.appPalette.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: 1,
                         ),
                       ),
                     ],
@@ -529,7 +528,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       title: 'Propor solução',
       label: 'Solução aplicada',
       hint: 'Descreva o que foi feito, o resultado obtido e qualquer orientação necessária.',
-      actionLabel: 'ENVIAR PARA APROVAÇÃO',
+      actionLabel: 'Enviar para aprovação',
     );
     if (solution == null || !mounted) return;
 
@@ -559,18 +558,18 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       initialDate: DateUtils.dateOnly(initial),
       firstDate: DateUtils.dateOnly(now),
       lastDate: DateTime(lastYear, 12, 31),
-      helpText: 'DATA PREVISTA PARA SOLUÇÃO',
-      cancelText: 'CANCELAR',
-      confirmText: 'CONTINUAR',
+      helpText: 'Data prevista para solução',
+      cancelText: 'Cancelar',
+      confirmText: 'Continuar',
     );
     if (selectedDate == null || !mounted) return false;
 
     final selectedTime = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
-      helpText: 'HORÁRIO PREVISTO',
-      cancelText: 'CANCELAR',
-      confirmText: 'DEFINIR',
+      helpText: 'Horário previsto',
+      cancelText: 'Cancelar',
+      confirmText: 'Definir',
     );
     if (selectedTime == null || !mounted) return false;
 
@@ -613,11 +612,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCELAR'),
+            child: const Text('Cancelar'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('ACEITAR E ENCERRAR'),
+            child: const Text('Aceitar e encerrar'),
           ),
         ],
       ),
@@ -645,7 +644,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       title: 'Recusar solução',
       label: 'Justificativa obrigatória',
       hint: 'Explique o que ainda não foi resolvido ou o que voltou a falhar.',
-      actionLabel: 'RECUSAR E REABRIR',
+      actionLabel: 'Recusar e reabrir',
     );
     if (reason == null || !mounted) return;
 
@@ -704,7 +703,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('CANCELAR'),
+              child: const Text('Cancelar'),
             ),
           ],
         ),
@@ -755,7 +754,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 height: 42,
                 decoration: BoxDecoration(
                   color: context.appPalette.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(icon, color: context.appPalette.brandTitle),
               ),
@@ -832,7 +831,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 const SizedBox(height: 10),
                 TextButton(
                   onPressed: () => _loadTicket(),
-                  child: const Text('TENTAR NOVAMENTE'),
+                  child: const Text('Tentar novamente'),
                 ),
               ],
             ],
@@ -964,7 +963,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
           ),
         ],
       ),
@@ -1020,14 +1019,14 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 key: const ValueKey('emitir-relatorio-chamado'),
                 onPressed: _issueReport,
                 icon: const Icon(Icons.print_outlined, size: 17),
-                label: const Text('EMITIR RELATÓRIO'),
+                label: const Text('Emitir relatório'),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Text(
             _ticket['titulo'] as String? ?? 'Chamado',
-            style: context.appTextStyles.screenTitle.copyWith(fontSize: 26),
+            style: context.appTextStyles.screenTitle.copyWith(fontSize: 24),
           ),
           const SizedBox(height: 8),
           Text(
@@ -1064,7 +1063,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       title: 'Descrição do chamado',
       child: Text(
         _ticket['descricao'] as String? ?? 'Descrição indisponível.',
-        style: GoogleFonts.inter(
+        style: AppFonts.sans(
           color: context.appPalette.textLabel,
           fontSize: 14,
           height: 1.55,
@@ -1114,9 +1113,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             ),
             child: Text(
               '$index',
-              style: GoogleFonts.inter(
+              style: AppFonts.sans(
                 color: color,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1125,7 +1124,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
           Expanded(
             child: Text(
               suggestion,
-              style: GoogleFonts.inter(
+              style: AppFonts.sans(
                 color: context.appPalette.textLabel,
                 fontSize: 13,
                 height: 1.45,
@@ -1182,7 +1181,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
               Text(
                 _formatDate(complement['criado_em']),
                 style: context.appTextStyles.screenSubtitle.copyWith(
-                  fontSize: 10,
+                  fontSize: 12,
                 ),
               ),
             ],
@@ -1192,7 +1191,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             content == null || content.isEmpty
                 ? 'O requerente informou que as orientações não resolveram o problema.'
                 : content,
-            style: GoogleFonts.inter(
+            style: AppFonts.sans(
               color: context.appPalette.textLabel,
               fontSize: 13,
               height: 1.45,
@@ -1219,14 +1218,14 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: context.appPalette.background.withValues(alpha: 0.42),
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (isImage && url != null) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(6),
               child: Image.network(
                 url,
                 height: 180,
@@ -1260,13 +1259,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: context.appTextStyles.fieldLabel.copyWith(
-                        fontSize: 11,
+                        fontSize: 12,
                       ),
                     ),
                     Text(
                       _formatFileSize(size),
                       style: context.appTextStyles.screenSubtitle.copyWith(
-                        fontSize: 9,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -1303,13 +1302,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _warningColor.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(color: _warningColor.withValues(alpha: 0.25)),
             ),
             child: Text(
               'Este conteúdo não aparece para o requerente. Use para investigação, procedimentos, consultas e contexto técnico.',
               style: context.appTextStyles.screenSubtitle.copyWith(
-                fontSize: 11,
+                fontSize: 12,
               ),
             ),
           ),
@@ -1346,7 +1345,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             child: ElevatedButton.icon(
               onPressed: isSubmitting ? null : _sendInternalNote,
               icon: const Icon(Icons.lock_rounded, size: 17),
-              label: const Text('SALVAR NOTA INTERNA'),
+              label: const Text('Salvar nota interna'),
             ),
           ),
         ],
@@ -1360,7 +1359,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: _warningColor.withValues(alpha: 0.25)),
       ),
       child: Column(
@@ -1377,7 +1376,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
               Text(
                 _formatDate(note['criado_em']),
                 style: context.appTextStyles.screenSubtitle.copyWith(
-                  fontSize: 10,
+                  fontSize: 12,
                 ),
               ),
             ],
@@ -1416,7 +1415,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             height: threadHeight,
             decoration: BoxDecoration(
               color: context.appPalette.background.withValues(alpha: 0.42),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: context.appPalette.cardBorder),
             ),
             child: _messages.isEmpty
@@ -1447,7 +1446,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                   child: Text(
                     'Mensagens desta conversa são visíveis ao requerente.',
                     style: context.appTextStyles.screenSubtitle.copyWith(
-                      fontSize: 10,
+                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -1558,9 +1557,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                         Text(author, style: context.appTextStyles.fieldLabel),
                         Text(
                           role,
-                          style: GoogleFonts.inter(
+                          style: AppFonts.sans(
                             color: accentColor,
-                            fontSize: 9,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1569,7 +1568,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                     const SizedBox(height: 6),
                     Text(
                       message['conteudo'] as String? ?? '',
-                      style: GoogleFonts.inter(
+                      style: AppFonts.sans(
                         color: context.appPalette.textLabel,
                         fontSize: 13,
                         height: 1.45,
@@ -1580,9 +1579,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                       alignment: Alignment.centerRight,
                       child: Text(
                         _formatDate(message['criado_em']),
-                        style: GoogleFonts.inter(
+                        style: AppFonts.sans(
                           color: context.appPalette.textSecondary,
-                          fontSize: 9,
+                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -1624,7 +1623,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       padding: const EdgeInsets.fromLTRB(13, 8, 8, 8),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Row(
@@ -1683,7 +1682,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             ? 'Conversa encerrada após a solução da triagem automática.'
             : 'Conversa encerrada após a aprovação da solução.',
         textAlign: TextAlign.center,
-        style: GoogleFonts.inter(
+        style: AppFonts.sans(
           color: context.appPalette.success,
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -1823,7 +1822,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: context.appPalette.link.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1837,9 +1836,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 Expanded(
                   child: Text(
                     'Esta data é uma estimativa operacional, não um prazo garantido. Ela pode ser atualizada conforme a análise avançar.',
-                    style: GoogleFonts.inter(
+                    style: AppFonts.sans(
                       color: context.appPalette.textSecondary,
-                      fontSize: 11,
+                      fontSize: 12,
                       height: 1.4,
                     ),
                   ),
@@ -1853,7 +1852,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
               onPressed: isSubmitting ? null : () => _setSolutionForecast(),
               icon: Icon(Icons.edit_calendar_outlined, size: 18),
               label: Text(
-                forecast == null ? 'DEFINIR PREVISÃO' : 'ATUALIZAR PREVISÃO',
+                forecast == null ? 'Definir previsão' : 'Atualizar previsão',
               ),
             ),
           ],
@@ -1895,7 +1894,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1904,12 +1903,12 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             previous == null
                 ? 'Primeira previsão: ${_formatForecastDate(next)}'
                 : '${_formatForecastDate(previous)} → ${_formatForecastDate(next)}',
-            style: context.appTextStyles.fieldLabel.copyWith(fontSize: 11),
+            style: context.appTextStyles.fieldLabel.copyWith(fontSize: 12),
           ),
           const SizedBox(height: 4),
           Text(
             '$author · ${_formatDate(changedAt?.toIso8601String())}',
-            style: context.appTextStyles.screenSubtitle.copyWith(fontSize: 10),
+            style: context.appTextStyles.screenSubtitle.copyWith(fontSize: 12),
           ),
         ],
       ),
@@ -1942,14 +1941,14 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                 Expanded(
                   child: OutlinedButton(
                     onPressed: isSubmitting ? null : _rejectSolution,
-                    child: const Text('RECUSAR'),
+                    child: const Text('Recusar'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton(
                     onPressed: isSubmitting ? null : _acceptSolution,
-                    child: const Text('ACEITAR'),
+                    child: const Text('Aceitar'),
                   ),
                 ),
               ],
@@ -1967,7 +1966,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             ElevatedButton.icon(
               onPressed: isSubmitting ? null : _proposeSolution,
               icon: Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('PROPOR SOLUÇÃO'),
+              label: const Text('Propor solução'),
             ),
           ],
         ],
@@ -2050,7 +2049,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
           const SizedBox(height: 8),
           Text(
             solution['conteudo'] as String? ?? '',
-            style: GoogleFonts.inter(
+            style: AppFonts.sans(
               color: context.appPalette.textLabel,
               fontSize: 13,
               height: 1.45,
@@ -2060,7 +2059,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             const SizedBox(height: 9),
             Text(
               'Justificativa: ${solution['justificativa_recusa'] ?? ''}',
-              style: GoogleFonts.inter(
+              style: AppFonts.sans(
                 color: context.appPalette.error,
                 fontSize: 12,
                 height: 1.4,
@@ -2103,7 +2102,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             OutlinedButton.icon(
               onPressed: _reloadSimilarTickets,
               icon: Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('TENTAR NOVAMENTE'),
+              label: const Text('Tentar novamente'),
             ),
           ],
         );
@@ -2143,7 +2142,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
               size: 18,
             ),
             label: Text(
-              _similarLoadError == null ? 'VER MAIS 3' : 'TENTAR NOVAMENTE',
+              _similarLoadError == null ? 'Ver mais 3' : 'Tentar novamente',
             ),
           ),
       ],
@@ -2189,9 +2188,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
             const SizedBox(height: 4),
             Text(
               keywords,
-              style: GoogleFonts.inter(
+              style: AppFonts.sans(
                 color: context.appPalette.brandTitle,
-                fontSize: 11,
+                fontSize: 12,
               ),
             ),
           ],
@@ -2214,7 +2213,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
                   ? () => _openSimilarTicket(ticket)
                   : null,
               icon: Icon(Icons.open_in_new_rounded, size: 16),
-              label: const Text('CONSULTAR CHAMADO'),
+              label: const Text('Consultar chamado'),
             ),
           ),
         ],
@@ -2259,7 +2258,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: child,
@@ -2276,9 +2275,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: AppFonts.sans(
           color: color,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
       ),

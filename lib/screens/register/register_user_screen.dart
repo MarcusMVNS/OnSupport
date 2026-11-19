@@ -112,7 +112,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
               constraints: const BoxConstraints(maxWidth: 420),
               decoration: BoxDecoration(
                 color: context.appPalette.cardBackground,
-                borderRadius: BorderRadius.circular(16.0),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: context.appPalette.cardBorder,
                   width: 1.0,
@@ -126,7 +126,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16.0),
+                borderRadius: BorderRadius.circular(16),
                 child: Stack(
                   children: [
                     // Linha de realce de gradiente sutil no topo do card
@@ -195,7 +195,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                             'OnSupport',
                             style: context.appTextStyles.brandLogo.copyWith(
                               color: context.appPalette.textPrimary,
-                              fontSize: 30,
+                              fontSize: 32,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -239,7 +239,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                                 ? 'O acesso como técnico depende da aprovação do super-admin.'
                                 : 'O requerente poderá abrir e acompanhar seus chamados.',
                             style: context.appTextStyles.screenSubtitle
-                                .copyWith(fontSize: 11),
+                                .copyWith(fontSize: 12),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 20),
@@ -341,7 +341,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                           Text(
                             'Permite que o técnico acesse seu computador durante o atendimento. Nunca informe a senha da ferramenta.',
                             style: context.appTextStyles.footerLabel.copyWith(
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -375,7 +375,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
 
                           // Botão: CRIAR CONTA
                           AppPrimaryButton(
-                            label: isSubmitting ? 'CRIANDO...' : 'CRIAR CONTA',
+                            label: isSubmitting ? 'Criando…' : 'Criar conta',
                             onPressed: isSubmitting ? null : _register,
                           ),
                           const SizedBox(height: 24),
@@ -478,7 +478,7 @@ class _RegisterUserScreenState extends State<RegisterUserScreen>
                     color: selected
                         ? context.appPalette.textPrimary
                         : context.appPalette.textSecondary,
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ),

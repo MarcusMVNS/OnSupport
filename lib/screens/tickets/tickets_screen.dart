@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/backend/backend_config.dart';
@@ -367,7 +366,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           const SizedBox(width: 10),
           Text(
             'OnSupport',
-            style: context.appTextStyles.brandLogo.copyWith(fontSize: 22),
+            style: context.appTextStyles.brandLogo.copyWith(fontSize: 24),
           ),
         ],
       ),
@@ -390,7 +389,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             children: [
               Text(
                 widget.queueMode ? 'Fila de Atendimento' : 'Tickets',
-                style: GoogleFonts.sora(
+                style: AppFonts.sans(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   color: context.appPalette.textPrimary,
@@ -402,7 +401,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 widget.queueMode
                     ? 'Chamados da empresa aguardando análise e tratativa.'
                     : 'Abra e acompanhe os chamados criados por você.',
-                style: GoogleFonts.inter(
+                style: AppFonts.sans(
                   fontSize: 14,
                   color: context.appPalette.textSecondary,
                 ),
@@ -416,17 +415,14 @@ class _TicketsScreenState extends State<TicketsScreen> {
             icon: Icon(Icons.add_rounded, size: 18),
             label: Text(
               'Novo Chamado',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: AppFonts.sans(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appPalette.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8.0),
+                borderRadius: BorderRadius.circular(6),
               ),
               elevation: 4,
               shadowColor: const Color(0x660066FF),
@@ -441,7 +437,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -470,7 +466,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                               : context.appPalette.textSecondary,
                         ),
                         label: Text(filter.label),
-                        labelStyle: GoogleFonts.inter(
+                        labelStyle: AppFonts.sans(
                           color: _queueFilter == filter
                               ? Colors.white
                               : context.appPalette.textPrimary,
@@ -543,7 +539,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
               ),
               child: Text(
                 'Ativos',
-                style: GoogleFonts.inter(
+                style: AppFonts.sans(
                   fontSize: 14,
                   fontWeight: _selectedTab == 0
                       ? FontWeight.w700
@@ -577,7 +573,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
               ),
               child: Text(
                 'Encerrados',
-                style: GoogleFonts.inter(
+                style: AppFonts.sans(
                   fontSize: 14,
                   fontWeight: _selectedTab == 1
                       ? FontWeight.w700
@@ -623,7 +619,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       child: Container(
         decoration: BoxDecoration(
           color: context.appPalette.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14.0),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: context.appPalette.cardBorder, width: 1.0),
           boxShadow: const [
             BoxShadow(
@@ -634,7 +630,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(14.0),
+          borderRadius: BorderRadius.circular(10),
           child: Stack(
             children: [
               // Faixa lateral colorida
@@ -660,7 +656,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                           children: [
                             Text(
                               ticket.displayId,
-                              style: GoogleFonts.inter(
+                              style: AppFonts.sans(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: context.appPalette.textSecondary,
@@ -672,11 +668,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
                         const SizedBox(height: 7),
                         Text(
                           SupportAreas.label(ticket.category).toUpperCase(),
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
+                          style: AppFonts.sans(
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: context.appPalette.brandTitle,
-                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -684,7 +679,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                         // Título do Chamado
                         Text(
                           ticket.title,
-                          style: GoogleFonts.sora(
+                          style: AppFonts.sans(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: isClosed
@@ -705,7 +700,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                         // Descrição
                         Text(
                           ticket.description,
-                          style: GoogleFonts.inter(
+                          style: AppFonts.sans(
                             fontSize: 13,
                             height: 1.35,
                             color: context.appPalette.textSecondary,
@@ -752,8 +747,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
                               const SizedBox(width: 5),
                               Text(
                                 ticket.timeText,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
+                                style: AppFonts.sans(
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                   color: ticket.isCriticalSla
                                       ? context.appPalette.error
@@ -777,14 +772,14 @@ class _TicketsScreenState extends State<TicketsScreen> {
                                 ),
                                 minimumSize: const Size(0, 30),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6.0),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 elevation: 0,
                               ),
                               child: Text(
                                 'Ver chamado',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
+                                style: AppFonts.sans(
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -812,7 +807,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -832,7 +827,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.appTextStyles.fieldLabel.copyWith(
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ),
@@ -854,8 +849,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
                       : department,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
+                  style: AppFonts.sans(
+                    fontSize: 12,
                     color: context.appPalette.textSecondary,
                   ),
                 ),
@@ -905,7 +900,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: border, width: 1.0),
       ),
       child: Row(
@@ -921,11 +916,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
           ],
           Text(
             label.toUpperCase(),
-            style: GoogleFonts.inter(
-              fontSize: 10,
+            style: AppFonts.sans(
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: text,
-              letterSpacing: 0.5,
             ),
           ),
         ],
@@ -953,7 +947,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           const SizedBox(height: 10),
           TextButton(
             onPressed: BackendConfig.isConfigured ? _loadTickets : null,
-            child: const Text('TENTAR NOVAMENTE'),
+            child: const Text('Tentar novamente'),
           ),
         ],
       ),
@@ -992,7 +986,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 48.0, horizontal: 24.0),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16.0),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -1001,7 +995,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           const SizedBox(height: 12),
           Text(
             message,
-            style: GoogleFonts.inter(
+            style: AppFonts.sans(
               fontSize: 14,
               color: context.appPalette.textSecondary,
             ),

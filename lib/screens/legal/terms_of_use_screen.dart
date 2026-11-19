@@ -50,7 +50,7 @@ class TermsOfUseScreen extends StatelessWidget {
                           section.title,
                           style: textStyles.fieldLabel.copyWith(
                             color: palette.textPrimary,
-                            fontSize: 15,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -74,7 +74,7 @@ class TermsOfUseScreen extends StatelessWidget {
                     border: Border(top: BorderSide(color: palette.cardBorder)),
                   ),
                   child: AppPrimaryButton(
-                    label: 'LI E CONCORDO',
+                    label: 'Li e concordo',
                     icon: Icons.check_rounded,
                     onPressed: () => Navigator.pop(context, true),
                   ),

@@ -875,7 +875,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: palette.primary, width: 2),
         boxShadow: [
           BoxShadow(
@@ -893,7 +893,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       _companyInitials,
       style: TextStyle(
         color: context.appPalette.brandTitle,
-        fontSize: 30,
+        fontSize: 32,
         fontWeight: FontWeight.w800,
       ),
     ),
@@ -1444,7 +1444,7 @@ class _Metric extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: palette.cardBorder),
       ),
       child: Row(
@@ -1462,7 +1462,7 @@ class _Metric extends StatelessWidget {
               ),
               Text(
                 label,
-                style: TextStyle(color: palette.textSecondary, fontSize: 11),
+                style: TextStyle(color: palette.textSecondary, fontSize: 12),
               ),
             ],
           ),

@@ -67,8 +67,8 @@ void main() {
       await tester.enterText(fields.at(2), 'senha-segura');
       await tester.enterText(fields.at(3), '123');
       await tester.enterText(fields.at(4), 'ORG-TEST');
-      await tester.ensureVisible(find.text('CRIAR CONTA'));
-      await tester.tap(find.text('CRIAR CONTA'));
+      await tester.ensureVisible(find.text('Criar conta'));
+      await tester.tap(find.text('Criar conta'));
       await tester.pump();
       expect(
         find.text('Acesso remoto: O ID deve ter de 8 a 12 números.'),

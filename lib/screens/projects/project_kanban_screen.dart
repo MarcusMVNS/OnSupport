@@ -146,7 +146,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
           FilledButton.icon(
             onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.lock_outline_rounded, size: 18),
-            label: const Text('ENCERRAR'),
+            label: const Text('Encerrar'),
           ),
         ],
       ),
@@ -215,7 +215,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
         foregroundColor: context.appPalette.textPrimary,
         title: Text(
           'Acompanhamento do projeto',
-          style: context.appTextStyles.screenTitle.copyWith(fontSize: 19),
+          style: context.appTextStyles.screenTitle.copyWith(fontSize: 20),
         ),
         actions: [
           IconButton(
@@ -234,7 +234,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
               backgroundColor: context.appPalette.primary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_task_rounded),
-              label: const Text('NOVA TAREFA'),
+              label: const Text('Nova tarefa'),
             )
           : null,
       body: SafeArea(
@@ -267,7 +267,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
                                 Text(
                                   'Quadro de tarefas',
                                   style: context.appTextStyles.screenTitle
-                                      .copyWith(fontSize: 19),
+                                      .copyWith(fontSize: 20),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -287,7 +287,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
                                 Icons.add_task_rounded,
                                 size: 19,
                               ),
-                              label: const Text('NOVA TAREFA'),
+                              label: const Text('Nova tarefa'),
                             ),
                           ],
                         ],
@@ -311,7 +311,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.appPalette.cardBackground,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Column(
@@ -325,7 +325,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
                 height: 46,
                 decoration: BoxDecoration(
                   color: context.appPalette.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   Icons.view_kanban_rounded,
@@ -415,7 +415,7 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
               child: OutlinedButton.icon(
                 onPressed: isSubmitting ? null : _closeProject,
                 icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                label: const Text('ENCERRAR PROJETO'),
+                label: const Text('Encerrar projeto'),
               ),
             ),
           ],
@@ -621,7 +621,7 @@ class _CreateProjectTaskDialogState extends State<_CreateProjectTaskDialog> {
         FilledButton.icon(
           onPressed: _submit,
           icon: const Icon(Icons.add_task_rounded, size: 18),
-          label: const Text('CRIAR TAREFA'),
+          label: const Text('Criar tarefa'),
         ),
       ],
     );
@@ -754,7 +754,7 @@ class _ProjectTaskDetailsDialogState extends State<_ProjectTaskDetailsDialog> {
                 Text(
                   'Planejamento',
                   style: context.appTextStyles.screenTitle.copyWith(
-                    fontSize: 17,
+                    fontSize: 18,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -804,7 +804,7 @@ class _ProjectTaskDetailsDialogState extends State<_ProjectTaskDetailsDialog> {
                 Text(
                   'Histórico de alterações',
                   style: context.appTextStyles.screenTitle.copyWith(
-                    fontSize: 17,
+                    fontSize: 18,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -835,7 +835,7 @@ class _ProjectTaskDetailsDialogState extends State<_ProjectTaskDetailsDialog> {
           FilledButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.save_outlined, size: 18),
-            label: const Text('SALVAR PLANEJAMENTO'),
+            label: const Text('Salvar planejamento'),
           ),
       ],
     );
@@ -944,7 +944,7 @@ class _KanbanColumnHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
             color: context.appPalette.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             '$count',
@@ -1036,7 +1036,7 @@ class _TaskCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: context.appPalette.cardBackground,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: context.appPalette.cardBorder),
           boxShadow: dragging
               ? const [
@@ -1127,7 +1127,7 @@ class _TaskCard extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: dragging ? null : onOpen,
               icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: const Text('DETALHES'),
+              label: const Text('Detalhes'),
             ),
           ],
         ),
@@ -1157,7 +1157,7 @@ class _TaskInfoLine extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: context.appTextStyles.screenSubtitle.copyWith(
-              fontSize: 11,
+              fontSize: 12,
               color: foreground,
             ),
           ),
@@ -1186,7 +1186,7 @@ class _DeadlineSelector extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.appPalette.cardBorder),
       ),
       child: Row(
@@ -1218,7 +1218,7 @@ class _DeadlineSelector extends StatelessWidget {
             ),
           ),
           if (!readOnly) ...[
-            TextButton(onPressed: onSelect, child: const Text('ALTERAR')),
+            TextButton(onPressed: onSelect, child: const Text('Alterar')),
             if (onRemove != null)
               IconButton(
                 tooltip: 'Remover previsão',
@@ -1282,7 +1282,7 @@ class _TaskStageBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: context.appPalette.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         stage.label,
@@ -1310,7 +1310,7 @@ class _StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1349,7 +1349,7 @@ class _EmptyColumn extends StatelessWidget {
         color: highlighted
             ? context.appPalette.primary.withValues(alpha: 0.08)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: highlighted
               ? context.appPalette.primary
@@ -1377,7 +1377,7 @@ class _SummaryChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: context.appPalette.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

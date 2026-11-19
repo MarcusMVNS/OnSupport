@@ -110,7 +110,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
               ),
               decoration: BoxDecoration(
                 color: context.appPalette.cardBackground,
-                borderRadius: BorderRadius.circular(16.0),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: context.appPalette.cardBorder,
                   width: 1.0,
@@ -150,7 +150,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   const SizedBox(height: 24),
 
                   // SEÇÃO 1: DADOS DA ORGANIZAÇÃO
-                  _buildSectionHeader('DADOS DA ORGANIZAÇÃO'),
+                  _buildSectionHeader('Dados da organização'),
                   const SizedBox(height: 14),
 
                   // Campo: Nome da Empresa
@@ -176,7 +176,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   const SizedBox(height: 20),
 
                   // SEÇÃO 2: DADOS DO SUPER-ADMIN
-                  _buildSectionHeader('DADOS DO SUPER-ADMIN'),
+                  _buildSectionHeader('Dados do super-admin'),
                   const SizedBox(height: 14),
 
                   // Campo: Nome Completo
@@ -236,7 +236,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
 
                   // Botão: CRIAR ORGANIZAÇÃO
                   AppPrimaryButton(
-                    label: isSubmitting ? 'CRIANDO...' : 'CRIAR ORGANIZAÇÃO',
+                    label: isSubmitting ? 'Criando…' : 'Criar organização',
                     icon: Icons.arrow_forward_rounded,
                     onPressed: isSubmitting ? null : _register,
                   ),
@@ -291,7 +291,7 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
               padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
                 color: palette.cardBackground,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: palette.cardBorder),
               ),
               child: Column(
@@ -331,13 +331,13 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                     ),
                     decoration: BoxDecoration(
                       color: palette.inputBackground,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: palette.inputBorder),
                     ),
                     child: Column(
                       children: [
                         Text(
-                          'CÓDIGO DA EMPRESA',
+                          'Código da empresa',
                           style: context.appTextStyles.sectionHeader,
                         ),
                         const SizedBox(height: 8),
@@ -347,9 +347,8 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: palette.textPrimary,
-                            fontSize: 22,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 1.4,
                             fontFamily: 'monospace',
                           ),
                         ),
@@ -360,11 +359,11 @@ class _RegisterCompanyScreenState extends State<RegisterCompanyScreen>
                   OutlinedButton.icon(
                     onPressed: _copyCompanyCode,
                     icon: const Icon(Icons.copy_rounded),
-                    label: const Text('COPIAR CÓDIGO'),
+                    label: const Text('Copiar código'),
                   ),
                   const SizedBox(height: 16),
                   AppPrimaryButton(
-                    label: 'IR PARA O LOGIN',
+                    label: 'Ir para o login',
                     icon: Icons.login_rounded,
                     onPressed: _goToLogin,
                   ),

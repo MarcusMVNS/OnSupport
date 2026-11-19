@@ -173,7 +173,7 @@ class _TicketReportPreviewScreenState extends State<TicketReportPreviewScreen> {
                             icon: _printing
                                 ? _progressIndicator()
                                 : const Icon(Icons.print_outlined, size: 18),
-                            label: const Text('IMPRIMIR'),
+                            label: const Text('Imprimir'),
                           ),
                           ElevatedButton.icon(
                             onPressed: busy ? null : _save,
@@ -183,7 +183,7 @@ class _TicketReportPreviewScreenState extends State<TicketReportPreviewScreen> {
                                     Icons.picture_as_pdf_outlined,
                                     size: 18,
                                   ),
-                            label: const Text('SALVAR EM PDF'),
+                            label: const Text('Salvar em PDF'),
                           ),
                         ],
                       );
