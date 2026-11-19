@@ -3,18 +3,29 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../constants/support_areas.dart';
+import '../models/remote_access.dart';
 import '../models/ticket_report.dart';
+import '../models/ticket_status.dart';
 
 class TicketReportDocument {
   TicketReportDocument._();
 
-  static const _blue = PdfColor.fromInt(0xFF0066FF);
-  static const _ink = PdfColor.fromInt(0xFF182235);
-  static const _muted = PdfColor.fromInt(0xFF64748B);
-  static const _line = PdfColor.fromInt(0xFFD8E0EA);
-  static const _softBlue = PdfColor.fromInt(0xFFEAF2FF);
-  static const _softGray = PdfColor.fromInt(0xFFF5F7FA);
-  static const _warning = PdfColor.fromInt(0xFF9A5B00);
+  // Mesma paleta do tema claro do app (AppPalette.light).
+  static const _blue = PdfColor.fromInt(0xFF1F5EFF);
+  static const _ink = PdfColor.fromInt(0xFF18202B);
+  static const _muted = PdfColor.fromInt(0xFF5A6474);
+  static const _line = PdfColor.fromInt(0xFFE3E7ED);
+  static const _softBlue = PdfColor.fromInt(0xFFEDF2FF);
+  static const _softGray = PdfColor.fromInt(0xFFF6F7F9);
+  static const _warning = PdfColor.fromInt(0xFFA35F00);
+  static const _softWarning = PdfColor.fromInt(0xFFFFF4E0);
+
+  static PdfColor _statusColor(TicketStatus status) => switch (status) {
+    TicketStatus.newTicket => _blue,
+    TicketStatus.inProgress => _warning,
+    TicketStatus.solved => const PdfColor.fromInt(0xFF1E7F52),
+    TicketStatus.closed => const PdfColor.fromInt(0xFF6B7280),
+  };
 
   static Future<Uint8List> build(TicketReportData data) async {
     final regularFont = pw.Font.ttf(
@@ -23,6 +34,13 @@ class TicketReportDocument {
     final boldFont = pw.Font.ttf(
       await rootBundle.load('assets/fonts/Lato-Bold.ttf'),
     );
+    pw.ImageProvider? logo;
+    try {
+      final bytes = await rootBundle.load('assets/brand/onsupport_icon.png');
+      logo = pw.MemoryImage(bytes.buffer.asUint8List());
+    } catch (_) {
+      logo = null; // Sem a imagem, o cabeçalho usa o monograma.
+    }
     final document = pw.Document(
       title: data.kind.title,
       author: 'OnSupport',
@@ -40,7 +58,7 @@ class TicketReportDocument {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.fromLTRB(38, 38, 38, 42),
         theme: theme,
-        header: (context) => _header(data),
+        header: (context) => _header(data, logo),
         footer: (context) => _footer(context, data),
         build: (context) => [
           pw.SizedBox(height: 12),
@@ -56,6 +74,8 @@ class TicketReportDocument {
             ('Previsão', _forecastText(data.forecastAt)),
             if (data.resolvedAt != null)
               ('Encerrado em', formatDateTime(data.resolvedAt)),
+            if (data.closedBy != null)
+              ('Encerrado por', _closedByLabel(data.closedBy!)),
           ]),
           pw.SizedBox(height: 16),
           _sectionTitle('Descrição registrada'),
@@ -66,6 +86,12 @@ class TicketReportDocument {
             ('Nome', data.requesterName),
             ('Departamento', data.requesterDepartment),
             ('E-mail', data.requesterEmail),
+            if (data.remoteAccess != null)
+              (
+                'Acesso remoto',
+                '${RemoteAccess.label(data.remoteAccess!.platform)}: '
+                    '${data.remoteAccess!.code}',
+              ),
           ]),
           pw.SizedBox(height: 16),
           _sectionTitle('Responsáveis pelo atendimento'),
@@ -86,7 +112,7 @@ class TicketReportDocument {
     return document.save();
   }
 
-  static pw.Widget _header(TicketReportData data) {
+  static pw.Widget _header(TicketReportData data, pw.ImageProvider? logo) {
     return pw.Container(
       padding: const pw.EdgeInsets.only(bottom: 12),
       decoration: const pw.BoxDecoration(
@@ -95,23 +121,26 @@ class TicketReportDocument {
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Container(
-            width: 29,
-            height: 29,
-            alignment: pw.Alignment.center,
-            decoration: pw.BoxDecoration(
-              color: _blue,
-              borderRadius: pw.BorderRadius.circular(6),
-            ),
-            child: pw.Text(
-              'OS',
-              style: pw.TextStyle(
-                color: PdfColors.white,
-                fontSize: 10,
-                fontWeight: pw.FontWeight.bold,
+          if (logo != null)
+            pw.Image(logo, width: 30, height: 30)
+          else
+            pw.Container(
+              width: 30,
+              height: 30,
+              alignment: pw.Alignment.center,
+              decoration: pw.BoxDecoration(
+                color: _blue,
+                borderRadius: pw.BorderRadius.circular(7),
+              ),
+              child: pw.Text(
+                'OS',
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
             ),
-          ),
           pw.SizedBox(width: 9),
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -135,7 +164,7 @@ class TicketReportDocument {
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: pw.BoxDecoration(
               color: data.kind == TicketReportKind.technical
-                  ? const PdfColor.fromInt(0xFFFFF3D9)
+                  ? _softWarning
                   : _softBlue,
               borderRadius: pw.BorderRadius.circular(4),
             ),
@@ -184,13 +213,19 @@ class TicketReportDocument {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Text(
-          '#${data.shortTicketId}',
-          style: pw.TextStyle(
-            color: _blue,
-            fontSize: 9,
-            fontWeight: pw.FontWeight.bold,
-          ),
+        pw.Row(
+          children: [
+            pw.Text(
+              '#${data.shortTicketId}',
+              style: pw.TextStyle(
+                color: _blue,
+                fontSize: 9,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(width: 8),
+            _statusBadge(data.status),
+          ],
         ),
         pw.SizedBox(height: 5),
         pw.Text(
@@ -218,9 +253,27 @@ class TicketReportDocument {
           data.keywords.isEmpty ? 'Não disponíveis' : data.keywords.join(', '),
         ),
         ('Previsão atual', _forecastText(data.forecastAt)),
+        ..._classificationRows(data.aiClassification),
       ]),
     ];
 
+    final classification = data.aiClassification;
+    if (classification.causes.isNotEmpty) {
+      _addStringListSection(
+        widgets,
+        title: 'Causas prováveis apontadas na triagem',
+        values: classification.causes,
+        emptyText: '',
+      );
+    }
+    if (classification.pendingInformation.isNotEmpty) {
+      _addStringListSection(
+        widgets,
+        title: 'Informações pendentes para o diagnóstico',
+        values: classification.pendingInformation,
+        emptyText: '',
+      );
+    }
     _addStringListSection(
       widgets,
       title: 'Orientações iniciais da IA',
@@ -249,6 +302,8 @@ class TicketReportDocument {
       internal: true,
     );
     _addAiBatches(widgets, data.additionalAiSuggestions);
+    _addAiAnalyses(widgets, data.aiAnalyses);
+    _addAssistantEntries(widgets, data.assistantEntries);
 
     widgets.addAll([
       pw.SizedBox(height: 22),
@@ -388,6 +443,136 @@ class TicketReportDocument {
     }
   }
 
+  static List<(String, String)> _classificationRows(
+    TicketReportAiClassification value,
+  ) {
+    if (value.isEmpty) return const [];
+    return [
+      if (value.technicalArea != null) ('Área técnica', value.technicalArea!),
+      if (value.complexity != null)
+        ('Complexidade', _levelLabel(value.complexity!)),
+      if (value.priority != null)
+        ('Prioridade sugerida', _levelLabel(value.priority!)),
+      if (value.confidence != null)
+        ('Confiança da IA', _percent(value.confidence!)),
+      if (value.escalate != null)
+        (
+          'Especialista',
+          value.escalate!
+              ? 'Encaminhar${value.specialty == null ? '' : ': ${value.specialty}'}'
+              : 'Não é necessário',
+        ),
+      if (value.evidence.isNotEmpty)
+        ('Evidências da triagem', value.evidence.join('\n')),
+    ];
+  }
+
+  static void _addAiAnalyses(
+    List<pw.Widget> widgets,
+    List<TicketReportAiAnalysis> values,
+  ) {
+    widgets.addAll([pw.SizedBox(height: 18), _sectionTitle('Análises da IA')]);
+    if (values.isEmpty) {
+      widgets.add(_emptyText('Nenhuma análise técnica solicitada à IA.'));
+      return;
+    }
+    for (final value in values) {
+      final details = <String>[
+        if (value.confidence != null)
+          'Confiança: ${_percent(value.confidence!)}',
+        if (value.escalate)
+          'Encaminhar a especialista'
+              '${value.specialty == null ? '' : ' (${value.specialty})'}',
+        if (value.model != null) 'Modelo: ${value.model}',
+      ];
+      widgets.add(
+        _historyCard(
+          heading: '${value.requestedBy} - ${formatDateTime(value.createdAt)}',
+          content: [
+            value.summary,
+            _numberedBlock('Causas', value.causes),
+            _numberedBlock('Evidências', value.evidence),
+            _numberedBlock('Procedimentos', value.procedures),
+            _numberedBlock('Soluções', value.solutions),
+          ].where((part) => part.isNotEmpty).join('\n\n'),
+          detail: details.isEmpty ? null : details.join(' - '),
+        ),
+      );
+    }
+  }
+
+  static void _addAssistantEntries(
+    List<pw.Widget> widgets,
+    List<TicketReportAssistantEntry> values,
+  ) {
+    widgets.addAll([
+      pw.SizedBox(height: 18),
+      _sectionTitle('Assistente de IA do chamado'),
+    ]);
+    if (values.isEmpty) {
+      widgets.add(_emptyText('Nenhuma consulta ao assistente de IA.'));
+      return;
+    }
+    for (final value in values) {
+      widgets.add(
+        _historyCard(
+          heading: '${value.author} - ${formatDateTime(value.createdAt)}',
+          content: [
+            'Pergunta: ${value.question}',
+            'Resposta: ${value.answer}',
+            if (value.hypothesis != null) 'Hipótese: ${value.hypothesis}',
+            _numberedBlock('Passos', value.steps),
+            if (value.verification != null)
+              'Verificação: ${value.verification}',
+          ].where((part) => part.isNotEmpty).join('\n\n'),
+        ),
+      );
+    }
+  }
+
+  static String _numberedBlock(String title, List<String> values) {
+    if (values.isEmpty) return '';
+    return '$title:\n${values.asMap().entries.map((item) => '${item.key + 1}. ${item.value}').join('\n')}';
+  }
+
+  static pw.Widget _statusBadge(TicketStatus status) {
+    final color = _statusColor(status);
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: color, width: 0.7),
+        borderRadius: pw.BorderRadius.circular(8),
+      ),
+      child: pw.Text(
+        _safe(status.label.toUpperCase()),
+        style: pw.TextStyle(
+          color: color,
+          fontSize: 7,
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  static String _closedByLabel(String value) => switch (value) {
+    'ia' => 'IA, na triagem (o requerente confirmou a solução)',
+    'tecnico' => 'Equipe técnica',
+    'super_admin' => 'Administração',
+    _ => value,
+  };
+
+  static String _levelLabel(String value) => switch (value) {
+    'baixa' => 'Baixa',
+    'media' => 'Média',
+    'normal' => 'Normal',
+    'alta' => 'Alta',
+    'critica' => 'Crítica',
+    _ => value,
+  };
+
+  static String _percent(double value) =>
+      '${(value.clamp(0, 1) * 100).round()}%';
+
   static pw.Widget _sectionTitle(String title) {
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 7),
@@ -474,7 +659,7 @@ class TicketReportDocument {
     return pw.Container(
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(
-        color: const PdfColor.fromInt(0xFFFFF3D9),
+        color: _softWarning,
         border: pw.Border.all(color: _warning, width: 0.6),
         borderRadius: pw.BorderRadius.circular(4),
       ),
@@ -545,7 +730,7 @@ class TicketReportDocument {
       margin: const pw.EdgeInsets.only(bottom: 7),
       padding: const pw.EdgeInsets.all(9),
       decoration: pw.BoxDecoration(
-        color: internal ? const PdfColor.fromInt(0xFFFFF8E8) : _softGray,
+        color: internal ? _softWarning : _softGray,
         border: pw.Border.all(color: internal ? _warning : _line, width: 0.5),
         borderRadius: pw.BorderRadius.circular(4),
       ),

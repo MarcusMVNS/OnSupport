@@ -89,6 +89,100 @@ class TicketReportAiBatch {
   final List<String> suggestions;
 }
 
+/// Classificação feita pela triagem com IA ao abrir o chamado.
+class TicketReportAiClassification {
+  const TicketReportAiClassification({
+    this.technicalArea,
+    this.complexity,
+    this.priority,
+    this.confidence,
+    this.causes = const [],
+    this.evidence = const [],
+    this.pendingInformation = const [],
+    this.escalate,
+    this.specialty,
+  });
+
+  final String? technicalArea;
+  final String? complexity;
+  final String? priority;
+  final double? confidence;
+  final List<String> causes;
+  final List<String> evidence;
+  final List<String> pendingInformation;
+  final bool? escalate;
+  final String? specialty;
+
+  bool get isEmpty =>
+      technicalArea == null &&
+      complexity == null &&
+      priority == null &&
+      confidence == null &&
+      causes.isEmpty &&
+      evidence.isEmpty &&
+      pendingInformation.isEmpty &&
+      escalate == null &&
+      specialty == null;
+}
+
+/// Análise técnica pedida à IA pela equipe durante o atendimento.
+class TicketReportAiAnalysis {
+  const TicketReportAiAnalysis({
+    required this.requestedBy,
+    required this.createdAt,
+    required this.summary,
+    this.causes = const [],
+    this.evidence = const [],
+    this.procedures = const [],
+    this.solutions = const [],
+    this.escalate = false,
+    this.specialty,
+    this.confidence,
+    this.model,
+  });
+
+  final String requestedBy;
+  final DateTime? createdAt;
+  final String summary;
+  final List<String> causes;
+  final List<String> evidence;
+  final List<String> procedures;
+  final List<String> solutions;
+  final bool escalate;
+  final String? specialty;
+  final double? confidence;
+  final String? model;
+}
+
+/// Pergunta da equipe ao assistente de IA do chamado e a resposta recebida.
+class TicketReportAssistantEntry {
+  const TicketReportAssistantEntry({
+    required this.author,
+    required this.createdAt,
+    required this.question,
+    required this.answer,
+    this.hypothesis,
+    this.steps = const [],
+    this.verification,
+  });
+
+  final String author;
+  final DateTime? createdAt;
+  final String question;
+  final String answer;
+  final String? hypothesis;
+  final List<String> steps;
+  final String? verification;
+}
+
+/// Ferramenta de acesso remoto informada pelo requerente no perfil.
+class TicketReportRemoteAccess {
+  const TicketReportRemoteAccess({required this.platform, required this.code});
+
+  final String platform;
+  final String code;
+}
+
 /// Snapshot explicitly derived from the already-authorized ticket detail.
 ///
 /// The factory uses an allowlist for each report type. Technical collections
@@ -111,6 +205,7 @@ class TicketReportData {
     required this.requesterDepartment,
     required this.assignedPeople,
     required this.emittedAt,
+    this.closedBy,
     this.keywords = const [],
     this.initialAiSuggestions = const [],
     this.publicMessages = const [],
@@ -119,6 +214,10 @@ class TicketReportData {
     this.internalNotes = const [],
     this.additionalAiSuggestions = const [],
     this.forecastHistory = const [],
+    this.aiClassification = const TicketReportAiClassification(),
+    this.aiAnalyses = const [],
+    this.assistantEntries = const [],
+    this.remoteAccess,
   });
 
   final TicketReportKind kind;
@@ -137,6 +236,9 @@ class TicketReportData {
   final List<String> assignedPeople;
   final DateTime emittedAt;
 
+  /// Quem encerrou: 'ia', 'tecnico' ou 'super_admin' (nulo enquanto aberto).
+  final String? closedBy;
+
   // Technical-only data. These lists are empty in requester receipts.
   final List<String> keywords;
   final List<String> initialAiSuggestions;
@@ -146,6 +248,10 @@ class TicketReportData {
   final List<TicketReportEntry> internalNotes;
   final List<TicketReportAiBatch> additionalAiSuggestions;
   final List<TicketReportForecastChange> forecastHistory;
+  final TicketReportAiClassification aiClassification;
+  final List<TicketReportAiAnalysis> aiAnalyses;
+  final List<TicketReportAssistantEntry> assistantEntries;
+  final TicketReportRemoteAccess? remoteAccess;
 
   String get shortTicketId => ticketId
       .substring(0, ticketId.length < 8 ? ticketId.length : 8)
@@ -206,6 +312,7 @@ class TicketReportData {
       ),
       assignedPeople: assignedPeople,
       emittedAt: emittedAt ?? DateTime.now(),
+      closedBy: _nullableText(ticket['resolvido_por']),
     );
 
     if (kind == TicketReportKind.receipt) return common;
@@ -226,6 +333,7 @@ class TicketReportData {
       requesterDepartment: common.requesterDepartment,
       assignedPeople: common.assignedPeople,
       emittedAt: common.emittedAt,
+      closedBy: common.closedBy,
       keywords: _stringList(ticket['palavras_chave']),
       initialAiSuggestions: _stringList(details['solucoes_ia']),
       publicMessages: _mapList(details['mensagens'])
@@ -306,9 +414,102 @@ class TicketReportData {
             ),
           )
           .toList(growable: false),
+      aiClassification: _classification(_map(details['classificacao_ia'])),
+      aiAnalyses: _mapList(details['analises_ia'])
+          .map(
+            (item) => TicketReportAiAnalysis(
+              requestedBy: _text(
+                item['solicitado_por_nome'],
+                fallback: 'Equipe técnica',
+              ),
+              createdAt: _date(item['criado_em']),
+              summary: _text(
+                item['resumo_tecnico'],
+                fallback: 'Resumo não informado.',
+              ),
+              causes: _causeList(item['causas']),
+              evidence: _stringList(item['evidencias']),
+              procedures: _stringList(item['procedimentos']),
+              solutions: _stringList(item['solucoes']),
+              escalate: item['encaminhar_especialista'] == true,
+              specialty: _nullableText(item['especialidade_recomendada']),
+              confidence: _number(item['confianca']),
+              model: _nullableText(item['modelo_ia']),
+            ),
+          )
+          .toList(growable: false),
+      assistantEntries: _mapList(details['assistente_ia'])
+          .map(
+            (item) => TicketReportAssistantEntry(
+              author: _text(item['autor_nome'], fallback: 'Equipe técnica'),
+              createdAt: _date(item['criado_em']),
+              question: _text(item['pergunta']),
+              answer: _text(item['resposta']),
+              hypothesis: _nullableText(item['hipotese']),
+              steps: _stringList(item['passos']),
+              verification: _nullableText(item['verificacao']),
+            ),
+          )
+          .toList(growable: false),
+      remoteAccess: _remoteAccess(_map(details['acesso_remoto_requerente'])),
     );
   }
 }
+
+TicketReportAiClassification _classification(Map<String, dynamic> value) =>
+    TicketReportAiClassification(
+      technicalArea: _nullableText(value['area_tecnica']),
+      complexity: _nullableText(value['complexidade']),
+      priority: _nullableText(value['prioridade_sugerida']),
+      confidence: _number(value['confianca']),
+      causes: _causeList(value['causas']),
+      evidence: _stringList(value['evidencias']),
+      pendingInformation: _stringList(value['informacoes_pendentes']),
+      escalate: value['encaminhar_especialista'] is bool
+          ? value['encaminhar_especialista'] as bool
+          : null,
+      specialty: _nullableText(value['especialidade_recomendada']),
+    );
+
+TicketReportRemoteAccess? _remoteAccess(Map<String, dynamic> value) {
+  final platform = _nullableText(value['plataforma']);
+  final code = _nullableText(value['codigo']);
+  if (platform == null || code == null) return null;
+  return TicketReportRemoteAccess(platform: platform, code: code);
+}
+
+/// Causas chegam como objetos `{tipo, descricao, evidencia}` ou como texto.
+List<String> _causeList(Object? value) {
+  if (value is! List) return const [];
+  final causes = <String>[];
+  for (final item in value) {
+    if (item is String && item.trim().isNotEmpty) {
+      causes.add(item.trim());
+    } else if (item is Map) {
+      final description = _nullableText(item['descricao']);
+      if (description == null) continue;
+      final kind = switch (item['tipo']) {
+        'confirmada' => 'Confirmada',
+        'hipotese' => 'Hipótese',
+        _ => null,
+      };
+      final evidence = _nullableText(item['evidencia']);
+      causes.add(
+        [
+          kind == null ? description : '$kind: $description',
+          if (evidence != null) '(evidência: $evidence)',
+        ].join(' '),
+      );
+    }
+  }
+  return List.unmodifiable(causes);
+}
+
+double? _number(Object? value) => switch (value) {
+  final num number => number.toDouble(),
+  final String text => double.tryParse(text),
+  _ => null,
+};
 
 Map<String, dynamic> _map(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : const <String, dynamic>{};

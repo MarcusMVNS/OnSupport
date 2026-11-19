@@ -956,50 +956,80 @@ class _TicketDetailScreenState extends State<TicketDetailScreen>
         .whereType<String>()
         .toList(growable: false);
 
+    final reportButton = OutlinedButton.icon(
+      key: const ValueKey('emitir-relatorio-chamado'),
+      onPressed: _issueReport,
+      icon: const Icon(Icons.description_outlined, size: 18),
+      label: const Text('Emitir relatório'),
+    );
+    final identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '#${id.substring(0, 8).toUpperCase()}',
+              style: context.appTextStyles.code,
+            ),
+            _statusBadge(_ticket['estado'] as String? ?? 'novo'),
+            _smallBadge(
+              SupportAreas.label(category),
+              context.appPalette.brandTitle,
+            ),
+            _smallBadge(
+              _isRequester ? 'Visão do requerente' : 'Visão técnica',
+              context.appPalette.link,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: Text(
+            _ticket['titulo'] as String? ?? 'Chamado',
+            style: context.appTextStyles.screenTitle,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _isRequester
+              ? 'Acompanhe as interações e avalie a solução enviada pela equipe.'
+              : 'Solicitante: ${_requester['nome_completo'] ?? 'Usuário'} • ${_requester['email'] ?? 'E-mail indisponível'}',
+          style: context.appTextStyles.screenSubtitle,
+        ),
+      ],
+    );
+
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                '#${id.substring(0, 8).toUpperCase()}',
-                style: context.appTextStyles.code,
-              ),
-              _statusBadge(_ticket['estado'] as String? ?? 'novo'),
-              _smallBadge(
-                SupportAreas.label(category),
-                context.appPalette.brandTitle,
-              ),
-              _smallBadge(
-                _isRequester ? 'Visão do requerente' : 'Visão técnica',
-                context.appPalette.link,
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('emitir-relatorio-chamado'),
-                onPressed: _issueReport,
-                icon: const Icon(Icons.print_outlined, size: 17),
-                label: const Text('Emitir relatório'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Semantics(
-            header: true,
-            child: Text(
-              _ticket['titulo'] as String? ?? 'Chamado',
-              style: context.appTextStyles.screenTitle,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _isRequester
-                ? 'Acompanhe as interações e avalie a solução enviada pela equipe.'
-                : 'Solicitante: ${_requester['nome_completo'] ?? 'Usuário'} • ${_requester['email'] ?? 'E-mail indisponível'}',
-            style: context.appTextStyles.screenSubtitle,
+          // A ação do documento fica separada dos selos de estado: à direita
+          // do título em telas largas e em linha própria no celular.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 560) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    identity,
+                    const SizedBox(height: 16),
+                    reportButton,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: identity),
+                  const SizedBox(width: 16),
+                  reportButton,
+                ],
+              );
+            },
           ),
           if (keywords.isNotEmpty && _canTreat) ...[
             const SizedBox(height: 14),

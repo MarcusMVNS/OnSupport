@@ -21,6 +21,42 @@ void main() {
       expect(data.complements, isEmpty);
       expect(data.solutions, isEmpty);
       expect(data.keywords, isEmpty);
+      expect(data.aiClassification.isEmpty, isTrue);
+      expect(data.aiAnalyses, isEmpty);
+      expect(data.assistantEntries, isEmpty);
+      expect(data.remoteAccess, isNull);
+    });
+
+    test('visão técnica traz classificação, análises e assistente da IA', () {
+      final data = TicketReportData.fromVisibleDetails(
+        details: _details(requesterView: false, canTreat: true),
+        kind: TicketReportKind.technical,
+      );
+
+      expect(data.aiClassification.complexity, 'media');
+      expect(data.aiClassification.confidence, closeTo(0.82, 0.001));
+      expect(data.aiClassification.causes, [
+        'Hipótese: Grupo de acesso ausente (evidência: mensagem de permissão)',
+      ]);
+      expect(data.aiAnalyses.single.procedures, hasLength(2));
+      expect(data.assistantEntries.single.steps, ['Abrir o console.']);
+      expect(data.remoteAccess?.code, '123 456 789');
+    });
+
+    test('encerrado pela IA informa quem encerrou nos dois modelos', () {
+      final details = _details(requesterView: true, canTreat: true);
+      (details['chamado'] as Map<String, dynamic>)
+        ..['estado'] = 'encerrado'
+        ..['resolvido_por'] = 'ia'
+        ..['resolvido_em'] = '2026-09-29T12:10:00Z';
+
+      for (final kind in TicketReportKind.values) {
+        final data = TicketReportData.fromVisibleDetails(
+          details: details,
+          kind: kind,
+        );
+        expect(data.closedBy, 'ia');
+      }
     });
 
     test('requerente não consegue construir relatório técnico', () {
@@ -143,6 +179,51 @@ Map<String, dynamic> _details({
         ],
       },
     ],
+    'classificacao_ia': {
+      'area_tecnica': 'Identidade e acesso',
+      'complexidade': 'media',
+      'prioridade_sugerida': 'alta',
+      'confianca': 0.82,
+      'causas': [
+        {
+          'tipo': 'hipotese',
+          'descricao': 'Grupo de acesso ausente',
+          'evidencia': 'mensagem de permissão',
+        },
+      ],
+      'evidencias': ['Erro após o login.'],
+      'informacoes_pendentes': ['Nome do sistema afetado.'],
+      'encaminhar_especialista': false,
+    },
+    'analises_ia': [
+      {
+        'resumo_tecnico': 'Usuário sem vínculo ao grupo de autorização.',
+        'causas': ['Grupo removido na última revisão.'],
+        'evidencias': <String>[],
+        'procedimentos': ['Verificar o grupo.', 'Reaplicar a permissão.'],
+        'solucoes': ['Adicionar o usuário ao grupo corporativo.'],
+        'encaminhar_especialista': false,
+        'confianca': 0.7,
+        'modelo_ia': 'groq/llama',
+        'criado_em': '2026-09-29T13:20:00Z',
+        'solicitado_por_nome': 'Técnica Ana',
+      },
+    ],
+    'assistente_ia': [
+      {
+        'pergunta': 'Como validar a permissão?',
+        'resposta': 'Compare os grupos do usuário.',
+        'hipotese': 'Grupo ausente.',
+        'passos': ['Abrir o console.'],
+        'verificacao': 'O acesso é liberado.',
+        'criado_em': '2026-09-29T13:30:00Z',
+        'autor_nome': 'Técnica Ana',
+      },
+    ],
+    'acesso_remoto_requerente': {
+      'plataforma': 'anydesk',
+      'codigo': '123 456 789',
+    },
     'historico_previsoes': [
       {
         'definido_por_nome': 'Técnica Ana',
