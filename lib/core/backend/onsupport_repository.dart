@@ -803,6 +803,11 @@ class OnSupportRepository {
     },
   );
 
+  /// Exclui a tarefa com o histórico e os responsáveis. O banco só permite ao
+  /// super-admin ou a quem criou a tarefa, e nunca em projeto encerrado.
+  Future<void> deleteProjectTask(String taskId) =>
+      client.rpc('excluir_tarefa_projeto', params: {'tarefa_alvo_id': taskId});
+
   Future<void> closeProject(String projectId) =>
       client.rpc('encerrar_projeto', params: {'projeto_alvo_id': projectId});
 

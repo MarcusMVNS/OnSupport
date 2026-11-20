@@ -165,6 +165,10 @@ class ProjectTask {
   final List<ProjectParticipant> assignees;
   final List<ProjectTaskHistory> history;
 
+  /// Mesma regra de `excluir_tarefa_projeto`: super-admin ou quem criou.
+  bool canBeDeletedBy({required String? userId, required bool isAdmin}) =>
+      isAdmin || (userId != null && userId.isNotEmpty && userId == creatorId);
+
   bool get isOverdue =>
       dueAt != null &&
       stage != ProjectTaskStage.completed &&

@@ -7,6 +7,7 @@ import '../../core/backend/onsupport_repository.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/models/project.dart';
+import '../../core/session/app_session_controller.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/validation/project_validation.dart';
 import '../../widgets/app_notification.dart';
@@ -106,16 +107,37 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
     });
   }
 
+  bool _canDelete(ProjectTask task) {
+    if (_project.isClosed) return false;
+    final session = AppSessionScope.maybeOf(context);
+    final userId =
+        session?.profile?['id'] as String? ??
+        (BackendConfig.isConfigured
+            ? Supabase.instance.client.auth.currentUser?.id
+            : null);
+    return task.canBeDeletedBy(
+      userId: userId,
+      isAdmin: session?.isAdmin ?? false,
+    );
+  }
+
   Future<void> _openTask(ProjectTask task) async {
-    final draft = await showDialog<_ProjectTaskPlanningDraft>(
+    final result = await showDialog<Object>(
       context: context,
       builder: (_) => _ProjectTaskDetailsDialog(
         task: task,
         participants: _project.participants,
         readOnly: _project.isClosed,
+        canDelete: _canDelete(task),
       ),
     );
-    if (draft == null || !mounted) return;
+    if (!mounted) return;
+    if (result is _DeleteTaskRequest) {
+      await _deleteTask(task);
+      return;
+    }
+    if (result is! _ProjectTaskPlanningDraft) return;
+    final draft = result;
     await runBackendAction((repository) async {
       await repository.updateProjectTaskPlanning(
         taskId: task.id,
@@ -126,6 +148,47 @@ class _ProjectKanbanScreenState extends State<ProjectKanbanScreen>
       if (mounted) {
         AppNotification.success(context, 'Planejamento da tarefa atualizado.');
       }
+    });
+  }
+
+  Future<void> _deleteTask(ProjectTask task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Excluir tarefa?'),
+        content: Text(
+          'A tarefa "${task.title}" será excluída junto com o histórico e os '
+          'responsáveis. Essa ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: dialogContext.appPalette.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await runBackendAction((repository) async {
+      await repository.deleteProjectTask(task.id);
+      if (mounted) {
+        setState(() {
+          _tasks = _tasks
+              .where((item) => item.id != task.id)
+              .toList(growable: false);
+        });
+      }
+      await _loadTasks(showLoader: false);
+      if (mounted) AppNotification.success(context, 'Tarefa excluída.');
     });
   }
 
@@ -631,11 +694,15 @@ class _ProjectTaskDetailsDialog extends StatefulWidget {
     required this.task,
     required this.participants,
     required this.readOnly,
+    this.canDelete = false,
   });
 
   final ProjectTask task;
   final List<ProjectParticipant> participants;
   final bool readOnly;
+
+  /// Mostra "Excluir tarefa" (super-admin ou quem criou, projeto ativo).
+  final bool canDelete;
 
   @override
   State<_ProjectTaskDetailsDialog> createState() =>
@@ -824,7 +891,20 @@ class _ProjectTaskDetailsDialogState extends State<_ProjectTaskDetailsDialog> {
           ),
         ),
       ),
+      actionsOverflowButtonSpacing: 8,
       actions: [
+        // A ação destrutiva fica à esquerda, longe de "Salvar".
+        if (widget.canDelete)
+          TextButton.icon(
+            key: const ValueKey('excluir-tarefa'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.appPalette.error,
+            ),
+            onPressed: () => Navigator.pop(context, const _DeleteTaskRequest()),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Excluir tarefa'),
+          ),
+        if (widget.canDelete) const SizedBox(width: 24),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(widget.readOnly ? 'Fechar' : 'Cancelar'),
@@ -1451,6 +1531,11 @@ class _ProjectTaskDraft {
   final String description;
   final DateTime? dueAt;
   final List<String> assigneeIds;
+}
+
+/// Resultado do diálogo de detalhes quando o usuário escolhe excluir.
+class _DeleteTaskRequest {
+  const _DeleteTaskRequest();
 }
 
 class _ProjectTaskPlanningDraft {
